@@ -11,8 +11,11 @@ from custom_components.dpd.countries.de.page import (
     detail,
     form_fields,
     has_captcha,
+    has_without_postcode_control,
+    is_dataprotection_page,
     is_logged_in,
     is_portal_logged_in,
+    is_unknown_parcel,
     list_rows,
     login_rejected,
     warn_pager,
@@ -21,6 +24,7 @@ from tests.payloads import (
     DE_BARCODE,
     DE_BARCODE_2,
     DE_POSTCODE,
+    de_dataprotection_page,
     de_inbox_page,
     de_login_page,
     de_portal_page,
@@ -52,6 +56,29 @@ def test_portal_marker():
     assert not is_portal_logged_in(PORTAL, de_portal_page(signed_in=False))
     # The control on a page that is not the portal's does not count either.
     assert not is_portal_logged_in("https://www.dpd.com/de/de/login", de_portal_page())
+
+
+def test_dataprotection_and_unknown_parcel_markers():
+    prompt = de_dataprotection_page()
+    assert is_dataprotection_page(
+        "https://my.dpd.de/myparcels/dataprotection.aspx", prompt
+    )
+    assert has_without_postcode_control(prompt)
+    assert not is_unknown_parcel(prompt)
+
+    no_bypass = de_dataprotection_page(without_postcode=False)
+    assert is_dataprotection_page(
+        "https://my.dpd.de/myparcels/dataprotection.aspx", no_bypass
+    )
+    assert not has_without_postcode_control(no_bypass)
+
+    unknown = de_dataprotection_page(unknown=True)
+    assert is_unknown_parcel(unknown)
+    assert not has_without_postcode_control(unknown)
+
+    inbox = de_inbox_page([])
+    assert not is_dataprotection_page("https://my.dpd.de/myParcel.aspx", inbox)
+    assert not is_unknown_parcel(inbox)
 
 
 # -- captcha ----------------------------------------------------------------

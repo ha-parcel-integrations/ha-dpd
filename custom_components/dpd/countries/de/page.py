@@ -33,6 +33,13 @@ _LOGGED_IN_MARKER = 'id="modBurgerNavi_btnLogout"'
 # wording also appears on the public login page, so it proves nothing.
 _PORTAL_HOST = "portal.dpd.de"
 _PORTAL_LOGGED_IN_MARKER = "btnHomeMyParcel"
+_DATAPROTECTION_PATH = "/myparcels/dataprotection.aspx"
+_WITHOUT_POSTCODE_CONTROL = 'id="ContentPlaceHolder1_btnWithOutZipCode"'
+_UNKNOWN_PARCEL_CONTROLS = (
+    'id="ContentPlaceHolder1_labUnknowParcelHead"',
+    'id="ContentPlaceHolder1_labUnknowParcelSub"',
+    'id="ContentPlaceHolder1_btnChangeParcelNo"',
+)
 
 
 def is_logged_in(html: str) -> bool:
@@ -51,6 +58,24 @@ def is_portal_logged_in(url: str, html: str) -> bool:
     matters as much as the control.
     """
     return urlparse(url).hostname == _PORTAL_HOST and _PORTAL_LOGGED_IN_MARKER in html
+
+
+def is_dataprotection_page(url: str, html: str) -> bool:
+    """Whether a my.dpd.de page is the postcode-check prompt."""
+    return (
+        urlparse(url).path.lower() == _DATAPROTECTION_PATH
+        or _WITHOUT_POSTCODE_CONTROL in html
+    )
+
+
+def has_without_postcode_control(html: str) -> bool:
+    """Whether the postcode-check prompt offers to continue without a postcode."""
+    return _WITHOUT_POSTCODE_CONTROL in html
+
+
+def is_unknown_parcel(html: str) -> bool:
+    """Whether DPD answered that it has no record for the parcel number."""
+    return any(marker in html for marker in _UNKNOWN_PARCEL_CONTROLS)
 
 
 # ---------------------------------------------------------------------------

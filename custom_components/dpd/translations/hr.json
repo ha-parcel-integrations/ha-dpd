@@ -201,7 +201,7 @@
   "services": {
     "track_parcel": {
       "name": "Prati paket",
-      "description": "Dodaje paket po broju na tvoj myDPD račun, tako da ga integracija prati kao ostale pakete na računu. Radi za račune aplikacije myDPD, ne za DPD Njemačku, Austriju, Poljsku ili Ujedinjeno Kraljevstvo.",
+      "description": "Dodaje paket po broju na tvoj myDPD račun, tako da ga integracija prati kao ostale pakete na računu. Radi za račune aplikacije myDPD i DPD Njemačku, ne za Austriju, Poljsku ili Ujedinjeno Kraljevstvo.",
       "fields": {
         "tracking_code": {
           "name": "Broj paketa",

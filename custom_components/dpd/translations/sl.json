@@ -201,7 +201,7 @@
   "services": {
     "track_parcel": {
       "name": "Sledi paketu",
-      "description": "Doda paket po številki v tvoj račun myDPD, da ga integracija spremlja kot druge pakete na računu. Deluje za račune aplikacije myDPD, ne za DPD Nemčija, Avstrija, Poljska ali Združeno kraljestvo.",
+      "description": "Doda paket po številki v tvoj račun myDPD, da ga integracija spremlja kot druge pakete na računu. Deluje za račune aplikacije myDPD in DPD Nemčija, ne za Avstrijo, Poljsko ali Združeno kraljestvo.",
       "fields": {
         "tracking_code": {
           "name": "Številka paketa",

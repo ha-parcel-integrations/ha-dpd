@@ -75,11 +75,12 @@ shared. **Never add a branch downstream of it.** Full model, per-transport detai
 
 **`dpd.track_parcel`** (`services.py`) — registered in `async_setup`, never per
 entry, so unloading one account leaves it for the others. It adds a parcel by
-looking it up on the account (`GeneralApiClient.async_add_parcel`,
-`continueWithoutVerification=true`), then refreshes and **checks the parcel is
-on the account** before it reports success: DPD answering 200 is not proof.
-General transport only; every other transport has `runtime_data.client is None`
-and is refused. Confirmed on one live DPD-NL parcel.
+looking it up on the account (`GeneralApiClient.async_add_parcel` with
+`continueWithoutVerification=true`, or `DpdDeSession.async_add_parcel`), then
+refreshes and **checks the parcel is on the account** before it reports
+success: DPD answering 200 is not proof. General and Germany transports only;
+every other transport has `client is None and de_session is None` and is
+refused. Confirmed on live DPD-NL and DPD-DE parcels.
 
 **`contents`** — the carrier fills it nowhere (every normaliser emits `None`); the
 user sets it with `dpd.update_contents` (every account) or the `contents` field of
@@ -132,7 +133,8 @@ are in `carrier-research/dpd/`, not here. The tripwires:
   times per field (`#35`). Direction (`hidParcelFlowTypeID`) is a closed set of
   three and nothing branches on it, so only a fourth value is worth a warning.
 - **The recipient-postcode check is never submitted and no address data is
-  read.** `sender` and `receiver` stay `None`.
+  read.** `sender` and `receiver` stay `None`; `async_add_parcel` continues
+  without a postcode instead.
 - Existing German entries keep working without a new login:
   `async_migrate_entry` only drops the old `de_hardware_id`; the constant stays
   for that and for diagnostics redaction.

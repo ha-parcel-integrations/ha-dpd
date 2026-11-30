@@ -201,7 +201,7 @@
   "services": {
     "track_parcel": {
       "name": "Seguir encomenda",
-      "description": "Adiciona uma encomenda à tua conta myDPD pelo número, para que a integração a siga como as outras encomendas da conta. Funciona com contas da app myDPD, não com DPD Alemanha, Áustria, Polónia ou Reino Unido.",
+      "description": "Adiciona uma encomenda à tua conta myDPD pelo número, para que a integração a siga como as outras encomendas da conta. Funciona com contas da app myDPD e DPD Alemanha, não com Áustria, Polónia ou Reino Unido.",
       "fields": {
         "tracking_code": {
           "name": "Número da encomenda",

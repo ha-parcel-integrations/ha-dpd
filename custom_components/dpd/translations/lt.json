@@ -201,7 +201,7 @@
   "services": {
     "track_parcel": {
       "name": "Sekti siuntą",
-      "description": "Prideda siuntą prie tavo myDPD paskyros pagal numerį, kad integracija ją sektų kaip kitas paskyros siuntas. Veikia su myDPD programėlės paskyromis, bet ne su DPD Vokietija, Austrija, Lenkija ar Jungtine Karalyste.",
+      "description": "Prideda siuntą prie tavo myDPD paskyros pagal numerį, kad integracija ją sektų kaip kitas paskyros siuntas. Veikia su myDPD programėlės paskyromis ir DPD Vokietija, bet ne su Austrija, Lenkija ar Jungtine Karalyste.",
       "fields": {
         "tracking_code": {
           "name": "Siuntos numeris",

@@ -201,7 +201,7 @@
   "services": {
     "track_parcel": {
       "name": "Csomag követése",
-      "description": "Szám alapján hozzáad egy csomagot a myDPD-fiókodhoz, így az integráció úgy követi, mint a fiók többi csomagját. A myDPD-alkalmazás fiókjaival működik, a német, osztrák, lengyel és egyesült királyságbeli DPD-vel nem.",
+      "description": "Szám alapján hozzáad egy csomagot a myDPD-fiókodhoz, így az integráció úgy követi, mint a fiók többi csomagját. A myDPD-alkalmazás fiókjaival és a német DPD-vel működik, az osztrák, lengyel és egyesült királyságbeli DPD-vel nem.",
       "fields": {
         "tracking_code": {
           "name": "Csomagszám",
