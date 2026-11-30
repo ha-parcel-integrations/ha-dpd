@@ -323,11 +323,11 @@ not know the number, or answers without the parcel turning up on the account.
 A parcel that is already on the account is left alone.
 
 It works for accounts that sign in with the myDPD app login (the Netherlands
-and the other countries on DPD's shared myDPD backend). Confirmed on a DPD
-Netherlands parcel; the other countries on that backend use the same call but
-have not been seen doing it yet. DPD Germany, Austria, Poland and the UK
-MyDPD app have no way to add a parcel by number that this integration knows
-of, so the action refuses them.
+and the other countries on DPD's shared myDPD backend) and for **DPD Germany**.
+Confirmed on live DPD Netherlands and DPD Germany parcels; the other
+shared-backend countries use the same call as NL but have not been seen doing it
+yet. Austria, Poland and the UK MyDPD app have no way to add a parcel by number
+that this integration knows of, so the action refuses them.
 
 ### `dpd.update_contents`
 

@@ -8,12 +8,18 @@ from urllib.parse import urlparse
 
 import pytest
 
-from custom_components.dpd.const import DpdApiError, DpdAuthError, DpdCaptchaError
+from custom_components.dpd.const import (
+    DpdApiError,
+    DpdAuthError,
+    DpdCaptchaError,
+    DpdParcelNotFoundError,
+)
 from custom_components.dpd.countries.de import session as de_session
 from custom_components.dpd.countries.de.session import DpdDeSession
 from tests.payloads import (
     DE_BARCODE,
     DE_BARCODE_2,
+    de_dataprotection_page,
     de_inbox_page,
     de_login_page,
     de_portal_page,
@@ -61,6 +67,8 @@ class FakeDpd:
         self.portal_in_place = False
         self.counters_hidden = False
         self.select_mode = {}
+        self.add_mode = "dataprotection"
+        self.pending_parcel = None
         self.calls = []
         self.served = 0
         self.expected_state = None
@@ -179,14 +187,49 @@ class FakeDpd:
         return redirect("https://my.dpd.de/myParcel.aspx?dpd_token=def456")
 
     def _my(self, method, parsed, data):
+        if parsed.path == "/myparcels/dataprotection.aspx":
+            if method == "GET":
+                return FakeResponse(
+                    200,
+                    self._dataprotection(
+                        without_postcode=self.add_mode != "no_without_postcode",
+                        signed_in=self.add_mode != "signed_out_step1",
+                    ),
+                )
+            if data["__VIEWSTATE"] != self.expected_state:
+                return FakeResponse(200, "<html><title>Runtime Error</title></html>")
+            assert (
+                data["__EVENTTARGET"] == "ctl00$ContentPlaceHolder1$btnWithOutZipCode"
+            )
+            if self.add_mode == "signed_out_step2":
+                return FakeResponse(200, self._dataprotection(signed_in=False))
+            if self.add_mode == "unknown":
+                return FakeResponse(200, self._dataprotection(unknown=True))
+            if self.add_mode == "stays_dataprotection":
+                return FakeResponse(200, self._dataprotection())
+            self._link_parcel(self.pending_parcel)
+            return redirect(f"/myParcel.aspx?parcelno={self.pending_parcel}")
         if parsed.query:
+            if parsed.query.startswith("parcelno="):
+                return FakeResponse(200, self._inbox("incoming"))
             return redirect("/myParcel.aspx")
         if method == "GET":
             return FakeResponse(200, self._inbox("incoming"))
         if data["__VIEWSTATE"] != self.expected_state:
             return FakeResponse(200, "<html><title>Runtime Error</title></html>")
-        tab = data["__VIEWSTATE"].rsplit("-", 1)[1]
         target = data["__EVENTTARGET"]
+        if target == "ctl00$ContentPlaceHolder1$btnHomeTrackYourParcel":
+            number = data["ctl00$ContentPlaceHolder1$txtHomeTrackYourParcel"]
+            self.pending_parcel = number
+            if self.add_mode == "signed_out_step1":
+                return FakeResponse(200, de_inbox_page([], signed_in=False))
+            if self.add_mode == "unknown_step1":
+                return FakeResponse(200, self._dataprotection(unknown=True))
+            if self.add_mode == "direct":
+                self._link_parcel(number)
+                return redirect(f"/myParcel.aspx?parcelno={number}")
+            return redirect("/myparcels/dataprotection.aspx")
+        tab = data["__VIEWSTATE"].rsplit("-", 1)[1]
         for name in ("incoming", "sending", "returning"):
             if target.endswith(f"btnGet{name.capitalize()}Parcel"):
                 return FakeResponse(200, self._inbox(name))
@@ -203,6 +246,23 @@ class FakeDpd:
         if mode == "mismatch":
             detail["barcode"] = "99999999999999"
         return FakeResponse(200, self._inbox(tab, detail))
+
+    def _link_parcel(self, number):
+        if all(r["barcode"] != number for r in self.tabs["incoming"]):
+            self.tabs["incoming"].append(_row(number))
+        self.details.setdefault(number, _detail(number))
+
+    def _dataprotection(self, *, unknown=False, without_postcode=True, signed_in=True):
+        self.served += 1
+        token = f"{self.served}-dp"
+        self.expected_state = f"VS-{token}"
+        return de_dataprotection_page(
+            self.pending_parcel or DE_BARCODE,
+            token=token,
+            unknown=unknown,
+            without_postcode=without_postcode,
+            signed_in=signed_in,
+        )
 
     def _inbox(self, tab, detail=None):
         self.served += 1
@@ -893,3 +953,86 @@ async def test_a_signed_out_portal_page_served_in_place_leads_to_the_login():
     session = _session(site)
     assert (await session.async_get_inbox())["incoming"]
     assert len(site.logins()) == 1
+
+
+# -- adding parcels --------------------------------------------------------
+
+
+async def test_add_parcel_skips_postcode_via_without_postcode():
+    site = _site()
+    session = _session(site)
+    await session.async_login()
+    site.calls.clear()
+
+    await session.async_add_parcel(DE_BARCODE_2)
+
+    posts = [c for c in site.calls if c["method"] == "POST"]
+    assert [c["target"] for c in posts] == [
+        "ctl00$ContentPlaceHolder1$btnHomeTrackYourParcel",
+        "ctl00$ContentPlaceHolder1$btnWithOutZipCode",
+    ]
+    assert (
+        posts[0]["data"]["ctl00$ContentPlaceHolder1$txtHomeTrackYourParcel"]
+        == DE_BARCODE_2
+    )
+    assert posts[1]["data"].get("ctl00$ContentPlaceHolder1$txtPostcode", "") == ""
+    assert (
+        posts[1]["headers"]["Referer"]
+        == "https://my.dpd.de/myparcels/dataprotection.aspx"
+    )
+    inbox = await session.async_get_inbox()
+    assert [p["barcode"] for p in inbox["incoming"]] == [DE_BARCODE, DE_BARCODE_2]
+
+
+async def test_add_parcel_succeeds_when_no_postcode_gate_appears():
+    site = _site(add_mode="direct")
+    session = _session(site)
+    await session.async_login()
+    site.calls.clear()
+
+    await session.async_add_parcel(DE_BARCODE_2)
+
+    posts = [c for c in site.calls if c["method"] == "POST"]
+    assert [c["target"] for c in posts] == [
+        "ctl00$ContentPlaceHolder1$btnHomeTrackYourParcel"
+    ]
+    inbox = await session.async_get_inbox()
+    assert DE_BARCODE_2 in [p["barcode"] for p in inbox["incoming"]]
+
+
+@pytest.mark.parametrize("mode", ["unknown", "unknown_step1"])
+async def test_add_parcel_unknown_raises_not_found(mode):
+    site = _site(add_mode=mode)
+    session = _session(site)
+    await session.async_login()
+    with pytest.raises(DpdParcelNotFoundError):
+        await session.async_add_parcel(DE_BARCODE_2)
+
+
+@pytest.mark.parametrize(
+    "mode",
+    [
+        "no_without_postcode",
+        "stays_dataprotection",
+        "signed_out_step1",
+        "signed_out_step2",
+    ],
+)
+async def test_add_parcel_unexpected_pages_raise_api_error(mode):
+    site = _site(add_mode=mode)
+    session = _session(site)
+    await session.async_login()
+    with pytest.raises(DpdApiError) as err:
+        await session.async_add_parcel(DE_BARCODE_2)
+    assert type(err.value) is DpdApiError
+
+
+async def test_add_parcel_and_poll_share_the_lock():
+    site = _site(yield_on_request=True)
+    session = _session(site)
+    _, inbox = await asyncio.gather(
+        session.async_add_parcel(DE_BARCODE_2),
+        session.async_get_inbox(),
+    )
+    assert len(site.logins()) == 1
+    assert DE_BARCODE_2 in [p["barcode"] for p in inbox["incoming"]]

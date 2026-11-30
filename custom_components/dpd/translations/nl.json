@@ -201,7 +201,7 @@
   "services": {
     "track_parcel": {
       "name": "Pakket volgen",
-      "description": "Voeg een pakket op nummer toe aan je myDPD-account, zodat de integratie het volgt zoals de andere pakketten op het account. Werkt voor myDPD-app-accounts, niet voor DPD Duitsland, Oostenrijk, Polen of het Verenigd Koninkrijk.",
+      "description": "Voeg een pakket op nummer toe aan je myDPD-account, zodat de integratie het volgt zoals de andere pakketten op het account. Werkt voor myDPD-app-accounts en DPD Duitsland, niet voor Oostenrijk, Polen of het Verenigd Koninkrijk.",
       "fields": {
         "tracking_code": {
           "name": "Pakketnummer",

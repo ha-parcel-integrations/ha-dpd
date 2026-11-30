@@ -11,8 +11,10 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.dpd.const import (
     CONF_BU,
+    CONF_COUNTRY,
     CONF_DELIVERED_FILTER_AMOUNT,
     CONF_DELIVERED_FILTER_TYPE,
+    COUNTRY_DE,
     DEFAULT_BU,
     DOMAIN,
     DpdApiError,
@@ -20,7 +22,7 @@ from custom_components.dpd.const import (
 )
 from custom_components.dpd.services import SERVICE_TRACK_PARCEL
 
-from .payloads import envelope, shipment_sample
+from .payloads import de_slots, envelope, shipment_sample
 
 NEW = "01234567890123"
 OLD = "01234567890999"
@@ -195,13 +197,121 @@ async def test_dpd_unreachable(hass, dpd):
 
 
 @pytest.mark.asyncio
-async def test_only_the_mydpd_app_account_can_add(hass, dpd):
+async def test_only_the_mydpd_app_or_de_account_can_add(hass, dpd):
     entry = _add_entry(hass)
     await _setup(hass, entry)
-    entry.runtime_data.client = None  # what every other transport has
-    with pytest.raises(ServiceValidationError, match="myDPD app accounts"):
+    entry.runtime_data.client = None  # what PL / AT / UK-app have
+    entry.runtime_data.de_session = None
+    with pytest.raises(
+        ServiceValidationError, match="myDPD app or DPD Germany accounts"
+    ):
         await _call(hass, tracking_code=NEW)
     dpd["add"].assert_not_awaited()
+
+
+def _add_de_entry(hass, email="user@example.de"):
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id=f"DPD-DE:{email}",
+        data={
+            CONF_EMAIL: email,
+            CONF_PASSWORD: "secret",
+            CONF_COUNTRY: COUNTRY_DE.upper(),
+        },
+        options={
+            CONF_DELIVERED_FILTER_TYPE: "days",
+            CONF_DELIVERED_FILTER_AMOUNT: 7,
+        },
+    )
+    entry.add_to_hass(hass)
+    return entry
+
+
+@pytest.mark.asyncio
+async def test_adds_the_parcel_for_germany_and_refreshes(hass):
+    parcels = []
+
+    async def get_inbox():
+        return {"incoming": list(parcels), "sending": [], "returning": []}
+
+    async def add_parcel(number):
+        parcels.append(
+            {
+                "barcode": number,
+                "label": "DPD Paket",
+                "status_sentence": "Paket unterwegs",
+                "status_icon": 2,
+                "tab": "incoming",
+                "detail": {
+                    "identity": number,
+                    "slots": [
+                        {"slot": slot, "text": text, "date": dt}
+                        for slot, (text, dt) in zip(
+                            (
+                                "Start",
+                                "OnTheRoad",
+                                "DeliveryDepot",
+                                "CarLoad",
+                                "Delivered",
+                            ),
+                            de_slots(("Paketinfo an DPD übergeben", "01.10.")),
+                            strict=True,
+                        )
+                    ],
+                    "status_icon": 2,
+                    "weight_text": "1,50",
+                    "flow_type": "0",
+                    "ucid": "",
+                },
+                "stale_detail": None,
+            }
+        )
+
+    with (
+        patch(
+            "custom_components.dpd.DpdDeSession.async_login",
+            new=AsyncMock(return_value=None),
+        ),
+        patch(
+            "custom_components.dpd.DpdDeSession.async_get_inbox",
+            new=AsyncMock(side_effect=get_inbox),
+        ),
+        patch(
+            "custom_components.dpd.DpdDeSession.async_add_parcel",
+            new=AsyncMock(side_effect=add_parcel),
+        ) as add,
+    ):
+        entry = _add_de_entry(hass)
+        await _setup(hass, entry)
+        await _call(hass, tracking_code="0123 4567 8901 23", contents="Mailbox")
+
+    add.assert_awaited_once_with(NEW)
+    active = entry.runtime_data.coordinator.data["incoming_active"]
+    assert [(p["barcode"], p["contents"]) for p in active] == [(NEW, "Mailbox")]
+
+
+@pytest.mark.asyncio
+async def test_germany_unknown_parcel_raises_validation_error(hass):
+    with (
+        patch(
+            "custom_components.dpd.DpdDeSession.async_login",
+            new=AsyncMock(return_value=None),
+        ),
+        patch(
+            "custom_components.dpd.DpdDeSession.async_get_inbox",
+            new=AsyncMock(
+                return_value={"incoming": [], "sending": [], "returning": []}
+            ),
+        ),
+        patch(
+            "custom_components.dpd.DpdDeSession.async_add_parcel",
+            new=AsyncMock(side_effect=DpdParcelNotFoundError()),
+        ),
+    ):
+        entry = _add_de_entry(hass)
+        await _setup(hass, entry)
+        with pytest.raises(ServiceValidationError, match="does not know parcel"):
+            await _call(hass, tracking_code=NEW)
 
 
 @pytest.mark.asyncio

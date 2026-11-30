@@ -201,7 +201,7 @@
   "services": {
     "track_parcel": {
       "name": "Sledovať balík",
-      "description": "Pridá balík podľa čísla do tvojho účtu myDPD, aby ho integrácia sledovala ako ostatné balíky na účte. Funguje pre účty aplikácie myDPD, nie pre DPD Nemecko, Rakúsko, Poľsko alebo Spojené kráľovstvo.",
+      "description": "Pridá balík podľa čísla do tvojho účtu myDPD, aby ho integrácia sledovala ako ostatné balíky na účte. Funguje pre účty aplikácie myDPD a DPD Nemecko, nie pre Rakúsko, Poľsko alebo Spojené kráľovstvo.",
       "fields": {
         "tracking_code": {
           "name": "Číslo balíka",

@@ -1,11 +1,12 @@
 """Actions for the DPD integration.
 
 ``dpd.track_parcel`` puts a parcel on the myDPD account by its number, the
-same as adding it in the myDPD app, so the integration then follows it like
-every other parcel on the account.
+same as adding it in the myDPD app or on my.dpd.de, so the integration then
+follows it like every other parcel on the account.
 
-Only the general transport (the myDPD app account, ``countries/general``) can
-add a parcel; the others are refused rather than pretended.
+Only the general transport (the myDPD app account, ``countries/general``) and
+DPD Germany (``countries/de``) can add a parcel; the others are refused rather
+than pretended.
 
 ``dpd.update_contents`` sets or clears the text describing what is in a parcel,
 for any account. With several accounts it goes to the account(s) that list the
@@ -87,10 +88,10 @@ def async_setup_services(hass: HomeAssistant) -> None:
                 f"{number} is not a DPD parcel number (14 digits)"
             )
         entry = _entry(hass, call.data.get(ATTR_CONFIG_ENTRY_ID))
-        client = entry.runtime_data.client
-        if client is None:
+        adder = entry.runtime_data.client or entry.runtime_data.de_session
+        if adder is None:
             raise ServiceValidationError(
-                "Adding a parcel by number only works for myDPD app accounts"
+                "Adding a parcel by number only works for myDPD app or DPD Germany accounts"
             )
         coordinator = entry.runtime_data.coordinator
         if coordinator.knows_parcel(number):
@@ -102,7 +103,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
             return
 
         try:
-            await client.async_add_parcel(number)
+            await adder.async_add_parcel(number)
         except DpdParcelNotFoundError as err:
             raise ServiceValidationError(f"DPD does not know parcel {number}") from err
         except (DpdAuthError, DpdApiError, aiohttp.ClientError) as err:

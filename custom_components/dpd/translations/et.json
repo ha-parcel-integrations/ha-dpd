@@ -201,7 +201,7 @@
   "services": {
     "track_parcel": {
       "name": "Jälgi pakki",
-      "description": "Lisab paki numbri järgi sinu myDPD kontole, et integratsioon jälgiks seda nagu konto teisi pakke. Töötab myDPD rakenduse kontodega, mitte DPD Saksamaa, Austria, Poola ega Ühendkuningriigiga.",
+      "description": "Lisab paki numbri järgi sinu myDPD kontole, et integratsioon jälgiks seda nagu konto teisi pakke. Töötab myDPD rakenduse kontodega ja DPD Saksamaaga, mitte Austria, Poola ega Ühendkuningriigiga.",
       "fields": {
         "tracking_code": {
           "name": "Paki number",

@@ -151,6 +151,9 @@ def de_inbox_page(
         '<form name="form1" method="post" action="./myParcel.aspx" id="form1">',
         de_form_state(token),
         marker,
+        f'<input type="text" name="ctl00${_P[:-1]}$txtHomeTrackYourParcel" '
+        f'id="{_P}txtHomeTrackYourParcel" />',
+        f'<a id="{_P}btnHomeTrackYourParcel"></a>',
     ]
     for tab, count in zip(("Incoming", "Sending", "Returning"), counters, strict=False):
         out.append(
@@ -195,6 +198,43 @@ def de_inbox_page(
     out.append(extra)
     out.append("</form></body></html>")
     return "".join(out)
+
+
+def de_dataprotection_page(
+    barcode: str = DE_BARCODE,
+    *,
+    token: str = "D",  # noqa: S107 - placeholder token, not a credential
+    unknown: bool = False,
+    without_postcode: bool = True,
+    signed_in: bool = True,
+) -> str:
+    """The dataprotection prompt shown when adding a parcel by number."""
+    marker = (
+        '<a id="modBurgerNavi_btnLogout" class="btnLogout" href="#">Abmelden</a>'
+        if signed_in
+        else "<span>Anmelden</span>"
+    )
+    body = [
+        "<html><head><title>Datenschutz</title></head><body>",
+        '<form method="post" action="./dataprotection.aspx">',
+        de_form_state(token),
+        marker,
+    ]
+    if unknown:
+        body.append(
+            f'<span id="{_P}labUnknowParcelHead">Entschuldigung</span>'
+            f'<span id="{_P}labParcelNoTxt">{barcode}</span>'
+            f'<a id="{_P}btnChangeParcelNo">Paketnummer ändern</a>'
+        )
+    else:
+        body.append(
+            f'<span id="{_P}labParcelNoTxt2">{barcode}</span>'
+            f'<input type="text" id="{_P}txtPostcode" name="ctl00$ContentPlaceHolder1$txtPostcode" />'
+        )
+        if without_postcode:
+            body.append(f'<a id="{_P}btnWithOutZipCode">Weiter ohne PLZ</a>')
+    body.append("</form></body></html>")
+    return "".join(body)
 
 
 def de_portal_page(*, signed_in: bool = True, token: str = "P") -> str:  # noqa: S107 - placeholder token, not a credential

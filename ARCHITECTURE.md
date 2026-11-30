@@ -218,7 +218,10 @@ it is reported once per tab, and the parcel keeps the status its row sentence
 and icon give it.
 
 **The recipient-postcode check is never submitted and no address data is
-read**; sender and recipient stay `None`.
+read**; sender and recipient stay `None`. `async_add_parcel` uses the same
+signed-in parcel list under `self._lock` to look up a parcel by number and
+skips the postcode check by continuing without a postcode, raising
+`DpdParcelNotFoundError` when DPD reports the number is unknown.
 
 **Status** (`map_parcel_status_de`), first match wins: return wording →
 `returning` (a return delivered back to the sender must not read as a

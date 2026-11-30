@@ -34,6 +34,7 @@ from ...const import (
     DpdApiError,
     DpdAuthError,
     DpdCaptchaError,
+    DpdParcelNotFoundError,
 )
 from .page import (
     DpdPageError,
@@ -41,8 +42,11 @@ from .page import (
     detail,
     form_fields,
     has_captcha,
+    has_without_postcode_control,
+    is_dataprotection_page,
     is_logged_in,
     is_portal_logged_in,
+    is_unknown_parcel,
     list_rows,
     login_rejected,
     warn_pager,
@@ -55,6 +59,9 @@ _REDIRECT_STATUSES = frozenset({301, 302, 303, 307, 308})
 _CAPTCHA_BACKOFF_SECONDS = 6 * 60 * 60
 _UNOPENED_BACKOFF_SECONDS = 60 * 60
 _HOP_TARGET = "ctl00$cphBody$ctl00$btnHomeMyParcel"
+_ADD_INPUT = "ctl00$ContentPlaceHolder1$txtHomeTrackYourParcel"
+_ADD_TARGET = "ctl00$ContentPlaceHolder1$btnHomeTrackYourParcel"
+_WITHOUT_POSTCODE_TARGET = "ctl00$ContentPlaceHolder1$btnWithOutZipCode"
 _ROW_TARGET = "ctl00$ContentPlaceHolder1$repParcelList$ctl{index:02d}$btnSelectParcel"
 _TAB_TARGETS = {
     "incoming": "ctl00$ContentPlaceHolder1$btnGetIncomingParcel",
@@ -158,6 +165,18 @@ class DpdDeSession:
         self, url: str, html: str, target: str, *, referer: str | None = None
     ) -> str:
         """Post one WebForms event with the form state of ``html``."""
+        return (await self._postback_page(url, html, target, referer=referer))[1]
+
+    async def _postback_page(
+        self,
+        url: str,
+        html: str,
+        target: str,
+        *,
+        extra_fields: dict[str, str] | None = None,
+        referer: str | None = None,
+    ) -> tuple[str, str]:
+        """Post one WebForms event and return ``(final_url, html)``."""
         try:
             fields = form_fields(html)
         except DpdPageError as err:
@@ -170,9 +189,11 @@ class DpdDeSession:
                 err.missing,
             )
             raise
+        if extra_fields:
+            fields.update(extra_fields)
         fields["__EVENTTARGET"] = target
         fields["__EVENTARGUMENT"] = ""
-        return await self._fetch("POST", url, data=fields, referer=referer or url)
+        return await self._fetch_page("POST", url, data=fields, referer=referer or url)
 
     # -- login ladder ------------------------------------------------------
 
@@ -281,6 +302,39 @@ class DpdDeSession:
         """
         async with self._lock:
             await self._async_login_and_open(respect_backoff=respect_backoff)
+
+    async def async_add_parcel(self, parcel_number: str) -> None:
+        """Look up a parcel by number on my.dpd.de so it joins the account.
+
+        If DPD redirects through its postcode prompt, continues without a
+        postcode rather than ever submitting ``txtPostcode``. An unknown number
+        stays on that page with DPD's not-found panel and raises
+        ``DpdParcelNotFoundError``.
+        """
+        async with self._lock:
+            html = await self._async_open_inbox()
+            url, html = await self._postback_page(
+                DPD_DE_INBOX_URL,
+                html,
+                _ADD_TARGET,
+                extra_fields={_ADD_INPUT: parcel_number},
+            )
+            self._require_signed_in(html)
+            if is_unknown_parcel(html):
+                raise DpdParcelNotFoundError
+            if is_dataprotection_page(url, html):
+                if not has_without_postcode_control(html):
+                    raise DpdApiError(200)
+                url, html = await self._postback_page(
+                    url,
+                    html,
+                    _WITHOUT_POSTCODE_TARGET,
+                )
+                self._require_signed_in(html)
+                if is_unknown_parcel(html):
+                    raise DpdParcelNotFoundError
+                if is_dataprotection_page(url, html):
+                    raise DpdApiError(200)
 
     # -- reading -----------------------------------------------------------
 
