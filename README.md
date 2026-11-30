@@ -261,6 +261,9 @@ users.
 For Germany the status follows the furthest of the five daily steps DPD lists
 for the parcel (data handed over is `registered`, on the road and at the depot
 are `in_transit`, in delivery is `out_for_delivery`, delivered is `delivered`).
+Where DPD shows no steps, a list line reading "Auftragsdaten übermittelt" or
+"Unterwegs" decides, and "Unterwegs" also counts while only the first step is
+filled in.
 A parcel on its way back to the sender is `returning` even once it is delivered
 back to them, so it never fires the delivered event.
 

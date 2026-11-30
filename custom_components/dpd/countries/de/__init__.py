@@ -55,6 +55,13 @@ _KNOWN_ICON_PAIRS = frozenset(
 # 2 returning. The field is read for reporting only; nothing branches on it.
 _KNOWN_FLOW_TYPES = frozenset({"", "0", "1", "2"})
 
+# Whole list sentences, matched exactly. DPD can update the sentence before it
+# fills in the milestones.
+_SENTENCE_STATUS: dict[str, ParcelStatus] = {
+    "auftragsdaten übermittelt": ParcelStatus.REGISTERED,
+    "unterwegs": ParcelStatus.IN_TRANSIT,
+}
+
 _RETURN_WORD = "retour"
 _PICKUP_WORDS = ("paketshop", "pickup", "abhol", "packstation")
 _PROBLEM_WORDS = (
@@ -130,13 +137,15 @@ def map_parcel_status_de(fields: dict[str, Any]) -> ParcelStatus:
     The order is the point. A return delivered back to the sender fills a
     milestone and its sentence says "Geliefert", so ``retour`` is checked
     before anything can call it delivered; the icon never overrides a dated
-    milestone.
+    milestone. A known sentence only overrides the ``Start`` milestone, and
+    only to move the parcel forward.
     """
     sentence = (fields.get("status_sentence") or "").casefold()
     slots = fields.get("slots")
     icon = fields.get("status_icon")
     furthest = _furthest(slots)
     furthest_text = furthest["text"].casefold() if furthest else ""
+    by_sentence = _SENTENCE_STATUS.get(sentence.strip().rstrip("."))
 
     if _is_return(sentence, slots):
         return ParcelStatus.RETURNING
@@ -153,6 +162,8 @@ def map_parcel_status_de(fields: dict[str, Any]) -> ParcelStatus:
         return ParcelStatus.AT_PICKUP_POINT
 
     if furthest:
+        if furthest["slot"] == "Start" and by_sentence is ParcelStatus.IN_TRANSIT:
+            return by_sentence
         return _SLOT_STATUS[furthest["slot"]]
 
     if any(word in sentence for word in _PROBLEM_WORDS):
@@ -160,6 +171,9 @@ def map_parcel_status_de(fields: dict[str, Any]) -> ParcelStatus:
 
     if icon in _ICON_STATUS:
         return _ICON_STATUS[icon]
+
+    if by_sentence:
+        return by_sentence
 
     for entry in reversed(fields.get("history") or []):
         if entry["status"] is not ParcelStatus.UNKNOWN:

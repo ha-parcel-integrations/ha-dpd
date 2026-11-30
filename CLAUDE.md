@@ -128,7 +128,10 @@ are in `carrier-research/dpd/`, not here. The tripwires:
   `placeholder` is deliberately not read — a pristine form carries a hint
   there, which would reauth every unexplained re-render.
 - **Dated milestones decide the status, the icon number is a DPD code and never
-  overrides them, and `retour` beats delivered.** A panel with *no* milestone
+  overrides them, and `retour` beats delivered.** Two whole list sentences are
+  matched exactly: "Auftragsdaten übermittelt" and "Unterwegs" decide a row with
+  no milestone, and "Unterwegs" also moves one past `Start`. Don't widen that to
+  substrings. A panel with *no* milestone
   control at all is a different panel — warn once per tab, don't warn five
   times per field (`#35`). Direction (`hidParcelFlowTypeID`) is a closed set of
   three and nothing branches on it, so only a fourth value is worth a warning.

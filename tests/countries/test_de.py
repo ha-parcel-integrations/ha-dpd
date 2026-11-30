@@ -134,7 +134,7 @@ def test_rung2_delivered_icon_without_slots_is_not_a_pickup():
 def test_rung3_the_furthest_dated_slot_decides(dated, expected):
     texts = (_START, _ROAD, _DEPOT, _CAR, _DONE)[:dated]
     slots = _slots(*[(text, "18.10.") for text in texts])
-    assert _status(_parcel("Unterwegs", 1, slots)) is expected
+    assert _status(_parcel("Sendung", 1, slots)) is expected
 
 
 def test_rung3_a_dated_slot_beats_the_icon():
@@ -144,7 +144,7 @@ def test_rung3_a_dated_slot_beats_the_icon():
 
 def test_rung3_a_slot_with_text_but_no_date_is_not_reached():
     slots = _slots((_START, "18.10."), (_ROAD, ""))
-    assert _status(_parcel("Unterwegs", 1, slots)) is ParcelStatus.REGISTERED
+    assert _status(_parcel("Sendung", 1, slots)) is ParcelStatus.REGISTERED
 
 
 def test_rung4_problem_words_in_the_sentence():
@@ -162,6 +162,33 @@ def test_rung4_loses_to_a_dated_slot():
 
 def test_rung5_icon_six_without_slots_is_delivered():
     assert _status(_parcel("Zugestellt", 6)) is ParcelStatus.DELIVERED
+
+
+@pytest.mark.parametrize(
+    ("sentence", "status"),
+    [
+        ("Auftragsdaten übermittelt", ParcelStatus.REGISTERED),
+        ("Unterwegs", ParcelStatus.IN_TRANSIT),
+        ("Unterwegs.", ParcelStatus.IN_TRANSIT),
+    ],
+)
+def test_a_known_sentence_decides_without_milestones(sentence, status):
+    assert _status(_parcel(sentence, 2)) is status
+
+
+def test_unterwegs_moves_a_parcel_past_the_start_milestone():
+    slots = _slots((_START, "18.10."))
+    assert _status(_parcel("Unterwegs", 2, slots)) is ParcelStatus.IN_TRANSIT
+
+
+def test_an_earlier_sentence_never_moves_a_parcel_back():
+    slots = _slots((_START, "18.10."), (_ROAD, "19.10."))
+    parcel = _parcel("Auftragsdaten übermittelt", 2, slots)
+    assert _status(parcel) is ParcelStatus.IN_TRANSIT
+
+
+def test_a_sentence_only_containing_a_known_one_is_not_matched():
+    assert _status(_parcel("Unterwegs zum Mond", 9)) is ParcelStatus.UNKNOWN
 
 
 def test_rung6_history_fallback_uses_the_newest_mappable_entry():
