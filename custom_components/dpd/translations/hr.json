@@ -195,6 +195,9 @@
       },
       "last_update": {
         "name": "Zadnje uspješno ažuriranje"
+      },
+      "next_update": {
+        "name": "Sljedeće očekivano ažuriranje"
       }
     }
   },

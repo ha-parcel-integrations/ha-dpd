@@ -195,6 +195,9 @@
       },
       "last_update": {
         "name": "Zadnja uspešna posodobitev"
+      },
+      "next_update": {
+        "name": "Naslednja pričakovana posodobitev"
       }
     }
   },

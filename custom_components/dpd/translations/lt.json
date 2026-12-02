@@ -195,6 +195,9 @@
       },
       "last_update": {
         "name": "Paskutinis sėkmingas atnaujinimas"
+      },
+      "next_update": {
+        "name": "Kitas numatomas atnaujinimas"
       }
     }
   },

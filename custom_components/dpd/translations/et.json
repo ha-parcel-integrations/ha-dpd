@@ -195,6 +195,9 @@
       },
       "last_update": {
         "name": "Viimane õnnestunud värskendus"
+      },
+      "next_update": {
+        "name": "Järgmine eeldatav värskendus"
       }
     }
   },

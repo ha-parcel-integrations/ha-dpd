@@ -474,7 +474,19 @@ Outgoing shipments are not expanded: no outgoing multi-parcel shipment has
 been seen. Germany, Poland, Austria and the UK app have their own transports
 and are untouched.
 
-### Dynamic polling is unconditional
+#### Next expected update diagnostic
+
+The per-config-entry timestamp sensor `next_update` has diagnostic entity
+category and estimates the next automatic update as the last successful
+retrieval plus the current coordinator interval. The existing `last_update`
+entity remains unchanged. An unknown estimate is distinct from a failed
+coordinator update (unavailable). `poll_paused` is true only when automatic
+polling is disabled or the coordinator has no update interval; the overnight
+quiet window is not a pause. The timestamp is an estimate, not the exact
+scheduler deadline, and consumers should allow for scheduling delays and
+backoff. Do not treat a forecast alone as proof of successful retrieval.
+
+## Dynamic polling is unconditional
 
 There is no user-facing polling interval — a deliberate suite-wide choice, not
 a gap. It shipped as an opt-in `"auto"` dropdown value in 2.12.0, then
