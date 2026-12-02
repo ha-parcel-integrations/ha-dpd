@@ -48,7 +48,11 @@ _SLOT_STATUS: dict[str, ParcelStatus] = {
 _ICON_STATUS: dict[int, ParcelStatus] = {6: ParcelStatus.DELIVERED}
 # (icon, status) pairs already seen together on a real parcel.
 _KNOWN_ICON_PAIRS = frozenset(
-    {(6, ParcelStatus.DELIVERED), (3, ParcelStatus.RETURNING)}
+    {
+        (6, ParcelStatus.DELIVERED),
+        (3, ParcelStatus.RETURNING),
+        (4, ParcelStatus.OUT_FOR_DELIVERY),
+    }
 )
 
 # DPD numbers a parcel's direction with a closed set: 0 receiving, 1 sending,
@@ -60,7 +64,10 @@ _KNOWN_FLOW_TYPES = frozenset({"", "0", "1", "2"})
 _SENTENCE_STATUS: dict[str, ParcelStatus] = {
     "auftragsdaten übermittelt": ParcelStatus.REGISTERED,
     "unterwegs": ParcelStatus.IN_TRANSIT,
+    "in zustellung": ParcelStatus.OUT_FOR_DELIVERY,
 }
+# DPD appends the day to some sentences: ``In Zustellung - 02.12.2026``.
+_SENTENCE_DAY_SUFFIX = re.compile(r"\s+-\s+\d{1,2}\.\d{1,2}\.(?:\d{4})?$")
 
 _RETURN_WORD = "retour"
 _PICKUP_WORDS = ("paketshop", "pickup", "abhol", "packstation")
@@ -145,7 +152,9 @@ def map_parcel_status_de(fields: dict[str, Any]) -> ParcelStatus:
     icon = fields.get("status_icon")
     furthest = _furthest(slots)
     furthest_text = furthest["text"].casefold() if furthest else ""
-    by_sentence = _SENTENCE_STATUS.get(sentence.strip().rstrip("."))
+    by_sentence = _SENTENCE_STATUS.get(
+        _SENTENCE_DAY_SUFFIX.sub("", sentence.strip().rstrip("."))
+    )
 
     if _is_return(sentence, slots):
         return ParcelStatus.RETURNING

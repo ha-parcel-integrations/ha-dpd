@@ -170,6 +170,8 @@ def test_rung5_icon_six_without_slots_is_delivered():
         ("Auftragsdaten übermittelt", ParcelStatus.REGISTERED),
         ("Unterwegs", ParcelStatus.IN_TRANSIT),
         ("Unterwegs.", ParcelStatus.IN_TRANSIT),
+        ("In Zustellung - 02.12.2026", ParcelStatus.OUT_FOR_DELIVERY),
+        ("In Zustellung", ParcelStatus.OUT_FOR_DELIVERY),
     ],
 )
 def test_a_known_sentence_decides_without_milestones(sentence, status):
