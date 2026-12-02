@@ -52,6 +52,7 @@ this integration answers to both names there.
 
 - A DPD account (the same credentials you use in the myDPD mobile app). For Germany, a myDPD account with an e-mail address and password; accounts that only sign in with Apple, Google, Facebook or netID are not supported.
 
+<!-- ha-marketplace:exclude-start -->
 ## Installation
 
 ### Marketplace (recommended)
@@ -69,6 +70,7 @@ Or click the button below to open it directly in the Marketplace:
 
 1. Copy the `dpd` folder into your `config/custom_components/` directory
 2. Restart Home Assistant
+<!-- ha-marketplace:exclude-end -->
 
 ## Configuration
 
