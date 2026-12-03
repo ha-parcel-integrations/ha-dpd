@@ -246,7 +246,7 @@ Every parcel exposed on a sensor attribute uses a carrier-agnostic shape:
 
 ### Next expected update
 
-The diagnostic **Next expected update** timestamp estimates the next automatic refresh from the last successful retrieval and the current coordinator interval, including dynamic and overnight intervals. It is unknown before the first successful retrieval or when automatic polling is suspended. The `poll_paused` attribute distinguishes intentional suspension from an unknown estimate. A failed coordinator update makes the sensor unavailable. Scheduling delays, jitter and rate-limit retries may change the actual refresh time; consumers should allow a small grace period. The existing Last successful update sensor remains unchanged.
+The diagnostic **Next expected update** sensor estimates when the next automatic refresh is due, so a dashboard can tell current data from a stalled integration. It is unknown when polling is disabled or before the first successful poll; allow a small grace period, since the time is an estimate.
 
 ## Parcel status reference
 
