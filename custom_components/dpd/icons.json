@@ -37,6 +37,9 @@
       },
       "last_update": {
         "default": "mdi:clock-check-outline"
+      },
+      "next_update": {
+        "default": "mdi:clock-outline"
       }
     }
   },

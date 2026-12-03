@@ -195,6 +195,9 @@
       },
       "last_update": {
         "name": "Letzte erfolgreiche Aktualisierung"
+      },
+      "next_update": {
+        "name": "Nächste erwartete Aktualisierung"
       }
     }
   },
