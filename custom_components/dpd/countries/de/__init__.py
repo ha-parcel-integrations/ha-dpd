@@ -51,6 +51,7 @@ _KNOWN_ICON_PAIRS = frozenset(
     {
         (6, ParcelStatus.DELIVERED),
         (3, ParcelStatus.RETURNING),
+        (3, ParcelStatus.IN_TRANSIT),
         (4, ParcelStatus.OUT_FOR_DELIVERY),
     }
 )
@@ -64,6 +65,7 @@ _KNOWN_FLOW_TYPES = frozenset({"", "0", "1", "2"})
 _SENTENCE_STATUS: dict[str, ParcelStatus] = {
     "auftragsdaten übermittelt": ParcelStatus.REGISTERED,
     "unterwegs": ParcelStatus.IN_TRANSIT,
+    "im paketzustellzentrum": ParcelStatus.IN_TRANSIT,
     "in zustellung": ParcelStatus.OUT_FOR_DELIVERY,
 }
 # DPD appends the day to some sentences: ``In Zustellung - 02.12.2026``.

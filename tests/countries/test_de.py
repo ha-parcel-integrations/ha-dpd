@@ -170,6 +170,7 @@ def test_rung5_icon_six_without_slots_is_delivered():
         ("Auftragsdaten übermittelt", ParcelStatus.REGISTERED),
         ("Unterwegs", ParcelStatus.IN_TRANSIT),
         ("Unterwegs.", ParcelStatus.IN_TRANSIT),
+        ("Im Paketzustellzentrum", ParcelStatus.IN_TRANSIT),
         ("In Zustellung - 02.12.2026", ParcelStatus.OUT_FOR_DELIVERY),
         ("In Zustellung", ParcelStatus.OUT_FOR_DELIVERY),
     ],
@@ -627,3 +628,9 @@ async def test_incoming_tab_is_incoming_and_the_others_outgoing():
     incoming, outgoing = await async_get_all_parcels_de(session, include_history=True)
     assert [p["barcode"] for p in incoming] == [DE_BARCODE]
     assert [p["barcode"] for p in outgoing] == [DE_BARCODE_2, "01234567890125"]
+
+
+def test_paketzustellzentrum_moves_a_parcel_past_the_start_milestone():
+    slots = _slots((_START, "18.10."))
+    parcel = _parcel("Im Paketzustellzentrum", 3, slots)
+    assert _status(parcel) is ParcelStatus.IN_TRANSIT
