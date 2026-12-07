@@ -133,7 +133,8 @@ are in `carrier-research/dpd/`, not here. The tripwires:
   übermittelt", "Unterwegs", "Im Paketzustellzentrum" and "In Zustellung"
   decide a row with no milestone, and the two in-transit ones also move one
   past `Start`. Don't widen that to
-  substrings. A panel with *no* milestone
+  substrings. An out-for-delivery parcel whose CarLoad milestone has no day
+  takes its whole-day window from the sentence's day; a dated CarLoad wins. A panel with *no* milestone
   control at all is a different panel — warn once per tab, don't warn five
   times per field (`#35`). Direction (`hidParcelFlowTypeID`) is a closed set of
   three and nothing branches on it, so only a fourth value is worth a warning.

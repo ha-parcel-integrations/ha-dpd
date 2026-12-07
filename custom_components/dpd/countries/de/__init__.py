@@ -404,6 +404,11 @@ def normalize_parcel_de(
     if delivered and delivered_day is None:
         delivered_day = _sentence_day(parcel["status_sentence"], today)
     out_for_delivery = status is ParcelStatus.OUT_FOR_DELIVERY
+    # DPD can fill the sentence (``In Zustellung - 07.12.2026``) before, or
+    # without, the CarLoad milestone; the dated milestone still wins.
+    delivery_day = days.get("CarLoad")
+    if out_for_delivery and delivery_day is None:
+        delivery_day = _sentence_day(parcel["status_sentence"], today)
     barcode = parcel["barcode"]
     weight_text = detail["weight_text"] if detail else ""
 
@@ -417,8 +422,8 @@ def normalize_parcel_de(
         "raw_status": parcel["status_sentence"],
         "delivered": delivered,
         "delivered_at": _midnight(delivered_day) if delivered else None,
-        "planned_from": _midnight(days.get("CarLoad")) if out_for_delivery else None,
-        "planned_to": _day_end(days.get("CarLoad")) if out_for_delivery else None,
+        "planned_from": _midnight(delivery_day) if out_for_delivery else None,
+        "planned_to": _day_end(delivery_day) if out_for_delivery else None,
         "pickup": is_pickup(
             _mentions_pickup(parcel["status_sentence"], history_slots),
             status,
