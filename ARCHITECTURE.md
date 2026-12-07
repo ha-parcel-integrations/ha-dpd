@@ -187,17 +187,19 @@ the row count. On the portal, signed in means the portal host *and* the hop
 control; a signed-out portal lands on the public login page, which is a clean
 signed-out answer, not an error.
 
-**Log in as rarely as possible.** Each poll reuses the cookies, then repeats
-the hop alone, and logs in (at most once, under a lock) only after a *clean*
-signed-out answer. An HTTP error, an error page or a changed layout in those
-rungs fails the poll with no login, since a login cannot fix them and repeated
+**Log in as rarely as possible.** Each poll repeats the hop with the existing
+cookies, and logs in (at most once, under a lock) only after a *clean*
+signed-out answer. It never reopens the parcel list on its own: that keeps
+serving the list as it stood at the last hop, so a parcel's status froze until
+the entry was reloaded (#44). An HTTP error, an error page or a changed layout
+in the hop fails the poll with no login, since a login cannot fix them and repeated
 logins may be what switches the captcha on. A login after which the list still
 does not open fails the poll and blocks further logins for an hour.
 
 **The captcha is server-toggled.** It raises `DpdCaptchaError` (a
 `DpdApiError`): not-ready at setup, a failed update on a poll, the `captcha`
 error in the config flow, never reauth. Polls back off full logins six hours
-while the cheap rungs keep running; the back-offs are module-level, keyed by
+while the hop keeps running; the back-offs are module-level, keyed by
 e-mail, because a reload builds a new session object. Setup honours them too,
 so Home Assistant's automatic retries never log in; only the config flow (add
 or reauthenticate) makes a real attempt, and a successful login clears them.

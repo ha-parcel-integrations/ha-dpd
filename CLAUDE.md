@@ -112,9 +112,10 @@ are in `carrier-research/dpd/`, not here. The tripwires:
 - **Postbacks chain on the previous response's form state and never run
   concurrently.** A stale state is an error page, which is a `DpdApiError`.
 - **Own cookie jar per entry**, never the shared HA session. **Log in as rarely
-  as possible**: reuse the cookies, then the hop alone, and log in only after a
-  *clean* signed-out answer. Any error in those first rungs fails the poll
-  without a login, and a login that opens nothing backs off an hour.
+  as possible**: hop with the existing cookies, and log in only after a
+  *clean* signed-out answer. Every poll hops: reopening the parcel list alone
+  serves it as it stood at the last hop (#44). Any error in the hop fails the
+  poll without a login, and a login that opens nothing backs off an hour.
 - **The captcha is server-toggled.** It is a `DpdApiError` (setup: not ready,
   poll: failed update), never reauth. Setup and polls back off full logins six
   hours (a login that opens nothing: one hour), so HA's automatic retries never

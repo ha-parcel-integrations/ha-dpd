@@ -7,12 +7,13 @@ in memory, outlives a login.
 Each poll walks a ladder and stops at the first rung that yields a signed-in
 parcel list, so a login happens only when the existing session is gone:
 
-1. open the parcel list with the current cookies;
-2. repeat the portal-to-parcel-list hop alone;
-3. sign in (at most once per poll).
+1. repeat the portal-to-parcel-list hop with the current cookies;
+2. sign in (at most once per poll).
 
 The hop from the portal dashboard is mandatory: without it the parcel list
-renders an empty inbox instead of asking for a login.
+renders an empty inbox instead of asking for a login. Every poll hops, because
+reopening the parcel list on its own keeps serving the list as it stood at the
+last hop.
 """
 
 from __future__ import annotations
@@ -271,16 +272,13 @@ class DpdDeSession:
         return html
 
     async def _async_reuse_session(self) -> str | None:
-        """Rungs 1 and 2: the parcel list, if the cookies still open it.
+        """Rung 1: the parcel list, if the cookies still open it via the hop.
 
         Only a clean signed-out answer returns ``None`` and so leads to a
         login. Any error (5xx, an error page, a changed layout) fails the
         poll instead: a login cannot fix those, and repeating one every poll
         is what could switch the captcha on.
         """
-        html = await self._fetch("GET", DPD_DE_INBOX_URL)
-        if is_logged_in(html):
-            return html
         portal_url, portal = await self._fetch_page("GET", DPD_DE_PORTAL_HOME_URL)
         if not is_portal_logged_in(portal_url, portal):
             return None

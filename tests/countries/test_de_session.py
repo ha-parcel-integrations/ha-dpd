@@ -367,13 +367,16 @@ async def test_login_follows_redirects_without_forwarding_the_form_headers():
 # -- ladder ----------------------------------------------------------------
 
 
-async def test_a_live_session_skips_the_login():
+async def test_a_live_session_hops_again_without_a_login():
+    """Reopening the parcel list alone serves it as it stood at the last hop."""
     site = _site()
     session = _session(site)
     await session.async_login()
     site.calls.clear()
     inbox = await session.async_get_inbox()
-    assert site.logins() == [] and site.hops() == []
+    assert site.logins() == []
+    assert len(site.hops()) == 1
+    assert site.calls[0]["url"] == PORTAL
     assert inbox["incoming"][0]["barcode"] == DE_BARCODE
 
 
@@ -456,7 +459,7 @@ async def test_http_errors_in_the_cheap_rungs_fail_the_poll_without_a_login(
     site = _site()
     session = _session(site)
     await session.async_login()
-    site.expire_all()
+    site.expire_my()
     site.calls.clear()
     original_my, original_portal = site._my, site._portal
     if failing == "inbox":
@@ -478,6 +481,8 @@ async def test_an_error_page_or_foreign_redirect_in_the_cheap_rungs_fails_withou
     ):
         site = _site()
         session = _session(site)
+        await session.async_login()
+        site.calls.clear()
         site._my = lambda m, p, d, response=response: response
         with pytest.raises(DpdApiError):
             await session.async_get_inbox()
@@ -563,7 +568,7 @@ async def test_backoff_blocks_the_login_rung_but_not_the_cheap_ones(monkeypatch)
     with pytest.raises(DpdCaptchaError):
         await session.async_get_inbox()
     assert site.logins() == []
-    assert [c["url"] for c in site.calls] == [INBOX, PORTAL, PUBLIC_LOGIN]
+    assert [c["url"] for c in site.calls] == [PORTAL, PUBLIC_LOGIN]
 
     site.portal_session = True
     site.my_session = True
@@ -771,8 +776,8 @@ async def test_a_tab_postback_carries_the_form_state_of_the_page_before_it():
 
     posts = [c for c in site.calls if c["method"] == "POST"]
     states = [c["data"]["__VIEWSTATE"] for c in posts]
-    # incoming select, sending tab, sending select: each from the page before
-    assert states == ["VS-2-incoming", "VS-3-incoming", "VS-4-sending"]
+    # hop, incoming select, sending tab, sending select: each from the page before
+    assert states == ["VS-P", "VS-2-incoming", "VS-3-incoming", "VS-4-sending"]
     assert inbox["sending"][0]["tab"] == "sending"
     assert inbox["sending"][0]["detail"]["identity"] == DE_BARCODE_2
 
@@ -968,9 +973,11 @@ async def test_add_parcel_skips_postcode_via_without_postcode():
 
     posts = [c for c in site.calls if c["method"] == "POST"]
     assert [c["target"] for c in posts] == [
+        "ctl00$cphBody$ctl00$btnHomeMyParcel",
         "ctl00$ContentPlaceHolder1$btnHomeTrackYourParcel",
         "ctl00$ContentPlaceHolder1$btnWithOutZipCode",
     ]
+    posts = posts[1:]
     assert (
         posts[0]["data"]["ctl00$ContentPlaceHolder1$txtHomeTrackYourParcel"]
         == DE_BARCODE_2
@@ -994,7 +1001,8 @@ async def test_add_parcel_succeeds_when_no_postcode_gate_appears():
 
     posts = [c for c in site.calls if c["method"] == "POST"]
     assert [c["target"] for c in posts] == [
-        "ctl00$ContentPlaceHolder1$btnHomeTrackYourParcel"
+        "ctl00$cphBody$ctl00$btnHomeMyParcel",
+        "ctl00$ContentPlaceHolder1$btnHomeTrackYourParcel",
     ]
     inbox = await session.async_get_inbox()
     assert DE_BARCODE_2 in [p["barcode"] for p in inbox["incoming"]]
