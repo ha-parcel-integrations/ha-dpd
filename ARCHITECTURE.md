@@ -269,8 +269,7 @@ list.
 `carrier-research/dpd/dpd-pl.md` still carries `blocker: capture`: the status
 vocabulary and payload shapes are sourced from an independent OSS
 implementation, not this suite's own consented list/detail poll. Treat them as
-provisional, and **ship PL as a pre-release (`bN`), not a normal minor bump,
-until that capture happens.**
+provisional until that capture happens.
 
 ### Austria: a separate portal transport, and the only derived status scale
 
@@ -331,7 +330,7 @@ an empty-inbox poll and then one real delivered parcel. That parcel corrected
 two silent failures — a misread scan-stamp format, and a per-entry status
 identifier the research had concluded did not exist. What is still unseen is a
 set of *cases* rather than a shape (stage 1, an active parcel, a pickup point,
-a failure, a return), so Austria ships as a pre-release.
+a failure, a return).
 
 ### UK MyDPD app: a Firebase account stack, field names confirmed
 
@@ -383,8 +382,7 @@ Firebase refresh token and a generated device id are stored; the id token and
 
 Three delivered parcels confirmed the delivered path on 2026-11-01: the status
 type, the delivery time and the weight. Dates come both ISO and as day/month/year,
-so the estimated day accepts either. No active parcel has been seen, so it still
-ships as a pre-release.
+so the estimated day accepts either. No active parcel has been seen yet.
 
 ### Capabilities are per variant, not flat
 

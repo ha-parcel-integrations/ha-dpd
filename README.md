@@ -108,7 +108,7 @@ needs a finished DPD UK consumer profile. Only parcels you receive are read.
 Home Assistant keeps the sign-in refresh token, a generated device id and which
 sign-in route was used, never the link. When the sign-in lapses, Home Assistant asks for a new link.
 
-> **The UK MyDPD app source is a pre-release.** Signing in and reading delivered
+> **The UK MyDPD app source is not fully confirmed yet.** Signing in and reading delivered
 > parcels work on a real account, but a parcel on its way has not been seen yet.
 > The integration shows the status, the sender, the tracking link, the weight of a
 > single-parcel shipment, the expected delivery day and, with the history option
@@ -137,7 +137,7 @@ Google, Facebook or Apple sign-in, it has no password and cannot be used
 here** — set a password on the portal first, or use a different account. One
 poll reads incoming, sent and returned parcels together.
 
-> **Austria is a pre-release.** One real delivered parcel has been confirmed
+> **Austria is not fully confirmed yet.** One real delivered parcel has been confirmed
 > end to end, but several cases have not been seen yet: an active parcel (so
 > the delivery window is unverified), a parcel waiting at a ParcelShop, a
 > failed delivery and a return. The integration logs a warning with a link

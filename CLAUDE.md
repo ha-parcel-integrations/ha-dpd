@@ -149,14 +149,12 @@ are in `carrier-research/dpd/`, not here. The tripwires:
 Only a login and one delivered return are confirmed on a real account.
 Everything else mapped is provisional (an active parcel, a pickup point, the
 other tabs, other icons), so `delivery_window` and `pickup_point` are pending
-capabilities. Germany changes ship in a normal release, not as a pre-release.
+capabilities.
 
 **Poland (`countries/pl/`)** — separate OAuth transport, receiver inbox only
 (always returns an empty outgoing list). As of 2026-08-31
 `carrier-research/dpd/dpd-pl.md` still carries `blocker: capture`: payload
 shapes come from an independent OSS implementation, not our own consented poll.
-**Ship PL as a pre-release (`bN`), not a normal minor bump, until that capture
-happens.**
 
 **Austria (`countries/at/`)** — the Austrian consumer portal, authenticated by
 a bearer token from the user's own email/password login. Mechanics (endpoints,
@@ -201,8 +199,7 @@ request/response shapes, the status vocabulary, the scan-stamp format) are in
 
 As of 2026-10-10 the transport **and** one delivered parcel are wire-confirmed.
 Still unseen: one stage value, an active parcel (so the delivery window is
-unexercised), a pickup-point parcel, a failure and a return. **Ship AT as a
-pre-release (`bN`)** until those land, same rule as PL.
+unexercised), a pickup-point parcel, a failure and a return.
 
 **UK MyDPD app (`countries/uk/`)** — a Firebase magic-link account stack,
 routed via `_UK_APP_VALUE` like DE/AT and separate from the shared `DPD-UK`
@@ -220,7 +217,7 @@ refresh token and a generated device id are stored, never the id token or the
 `dpdSession`. Tripwires: the claims upgrade (`consumerId`) is mandatory and a
 missing claim is its own reauth message; only a Firebase-confirmed rejection
 reaches reauth. The delivered path is confirmed on real parcels (2026-11-01), but
-no active parcel has been seen, so it ships as a pre-release (`bN`). **The record's values reach us only through two routes, keep both
+no active parcel has been seen yet. **The record's values reach us only through two routes, keep both
 open and free of PII:** diagnostics carry an allowlist of `raw`, never a
 redaction list, because most fields have only ever been null; and a field
 outside `countries/uk/fields.py` logs its name and type once, never a value.
