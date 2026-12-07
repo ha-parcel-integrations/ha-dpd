@@ -149,8 +149,7 @@ are in `carrier-research/dpd/`, not here. The tripwires:
 Only a login and one delivered return are confirmed on a real account.
 Everything else mapped is provisional (an active parcel, a pickup point, the
 other tabs, other icons), so `delivery_window` and `pickup_point` are pending
-capabilities. **Ship Germany changes as a
-pre-release (`bN`).**
+capabilities. Germany changes ship in a normal release, not as a pre-release.
 
 **Poland (`countries/pl/`)** — separate OAuth transport, receiver inbox only
 (always returns an empty outgoing list). As of 2026-08-31
