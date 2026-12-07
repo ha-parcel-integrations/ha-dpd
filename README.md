@@ -271,7 +271,9 @@ for the parcel (data handed over is `registered`, on the road and at the depot
 are `in_transit`, in delivery is `out_for_delivery`, delivered is `delivered`).
 Where DPD shows no steps, a list line reading "Auftragsdaten übermittelt",
 "Unterwegs", "Im Paketzustellzentrum" or "In Zustellung" (with or without a day after it) decides, and "Unterwegs" and "Im Paketzustellzentrum" also count while only the first step is
-filled in.
+filled in. A parcel in delivery gets that day as its expected delivery
+day, from the in-delivery step or, when DPD leaves the steps empty, from the
+day in the list line.
 A parcel on its way back to the sender is `returning` even once it is delivered
 back to them, so it never fires the delivered event.
 

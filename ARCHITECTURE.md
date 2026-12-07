@@ -231,7 +231,8 @@ entry; `unknown` plus a one-shot WARNING. Milestone days carry no year: they
 are past events, placed in the current Europe/Berlin year or the previous one
 if that would be more than a week ahead, and never earlier than the milestone
 before. There is no time of day on this surface, so the out-for-delivery window
-is the whole day.
+is the whole day: the CarLoad milestone's day, or, when that milestone carries
+no day, the day the list sentence names (`In Zustellung - 07.12.2026`).
 
 **History** is the dated milestones, oldest first, gated by the history option;
 on a return every entry reads `returning`.

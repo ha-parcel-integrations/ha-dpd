@@ -359,6 +359,40 @@ def test_out_for_delivery_with_an_unreadable_day_has_no_window():
     assert result["planned_to"] is None
 
 
+def test_out_for_delivery_window_from_the_sentence_when_no_milestone_is_dated():
+    slots = _slots(("", ""), ("", ""), ("", ""), ("", ""), ("", ""))
+    result = normalize_parcel_de(
+        _parcel("In Zustellung - 20.10.2026", 4, slots), today=TODAY
+    )
+    assert result["status"] is ParcelStatus.OUT_FOR_DELIVERY
+    assert result["planned_from"] == "2026-10-20T00:00:00+02:00"
+    assert result["planned_to"] == "2026-10-20T23:59:59+02:00"
+
+
+def test_out_for_delivery_window_from_the_sentence_without_a_panel():
+    result = normalize_parcel_de(_parcel("In Zustellung - 20.10.2026", 4), today=TODAY)
+    assert result["status"] is ParcelStatus.OUT_FOR_DELIVERY
+    assert result["planned_from"] == "2026-10-20T00:00:00+02:00"
+
+
+def test_out_for_delivery_dated_milestone_beats_the_sentence_day():
+    slots = _slots(
+        (_START, "18.10."), (_ROAD, "19.10."), (_DEPOT, "19.10."), (_CAR, "20.10.")
+    )
+    result = normalize_parcel_de(
+        _parcel("In Zustellung - 21.10.2026", 4, slots), today=TODAY
+    )
+    assert result["planned_from"] == "2026-10-20T00:00:00+02:00"
+
+
+def test_sentence_day_is_not_a_window_unless_out_for_delivery():
+    result = normalize_parcel_de(
+        _parcel("Im Paketzustellzentrum - 20.10.2026", 3), today=TODAY
+    )
+    assert result["status"] is ParcelStatus.IN_TRANSIT
+    assert result["planned_from"] is None
+
+
 def test_delivered_at_only_when_delivered():
     slots = _slots(
         (_START, "15.10."),
