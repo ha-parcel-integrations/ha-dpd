@@ -127,13 +127,16 @@ _FILTER_AMOUNT_SELECTOR = selector.NumberSelector(
 _COUNTRY_SCHEMA = vol.Schema(
     {vol.Required(CONF_BU): _BU_SELECTOR}, extra=vol.ALLOW_EXTRA
 )
+_PASSWORD_SELECTOR = selector.TextSelector(
+    selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
+)
 # The country is chosen on its own step and is not asked again here: the
 # credential step names it in its description instead. It used to repeat the
 # dropdown, whose value was then discarded in favour of the first answer.
 _USER_SCHEMA = vol.Schema(
     {
         vol.Required(CONF_EMAIL): str,
-        vol.Required(CONF_PASSWORD): str,
+        vol.Required(CONF_PASSWORD): _PASSWORD_SELECTOR,
     }
 )
 
@@ -146,7 +149,7 @@ _REQUEST_SCHEMA = vol.Schema(
 _REAUTH_SCHEMA = vol.Schema(
     {
         vol.Required(CONF_EMAIL): str,
-        vol.Required(CONF_PASSWORD): str,
+        vol.Required(CONF_PASSWORD): _PASSWORD_SELECTOR,
     }
 )
 
