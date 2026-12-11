@@ -50,6 +50,8 @@ _ICON_STATUS: dict[int, ParcelStatus] = {6: ParcelStatus.DELIVERED}
 _KNOWN_ICON_PAIRS = frozenset(
     {
         (6, ParcelStatus.DELIVERED),
+        (1, ParcelStatus.REGISTERED),
+        (2, ParcelStatus.IN_TRANSIT),
         (3, ParcelStatus.RETURNING),
         (3, ParcelStatus.IN_TRANSIT),
         (4, ParcelStatus.OUT_FOR_DELIVERY),

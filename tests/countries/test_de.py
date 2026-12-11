@@ -637,12 +637,24 @@ def test_a_time_of_day_in_the_sentence_warns_once(caplog):
 def test_an_unseen_icon_status_pair_warns_once_and_a_seen_one_does_not(caplog):
     slots = _slots((_START, "15.10."), (_ROAD, "16.10."))
     with caplog.at_level(logging.WARNING):
-        normalize_parcel_de(_parcel("U", 2, slots), today=TODAY)
-        normalize_parcel_de(_parcel("U", 2, slots), today=TODAY)
+        normalize_parcel_de(_parcel("U", 5, slots), today=TODAY)
+        normalize_parcel_de(_parcel("U", 5, slots), today=TODAY)
         normalize_parcel_de(_parcel("Geliefert", 6), today=TODAY)
     icons = [m for m in _warnings(caplog) if "status icon" in m]
     assert len(icons) == 1
-    assert "icon 2" in icons[0]
+    assert "icon 5" in icons[0]
+
+
+@pytest.mark.parametrize(
+    ("sentence", "icon"),
+    [("Auftragsdaten übermittelt", 1), ("Paket unterwegs", 2)],
+)
+def test_icons_seen_on_a_sent_parcel_do_not_warn(caplog, sentence, icon):
+    with caplog.at_level(logging.WARNING):
+        normalize_parcel_de(
+            _parcel(sentence, icon, _slots(), tab="sending", flow="1"), today=TODAY
+        )
+    assert not [m for m in _warnings(caplog) if "status icon" in m]
 
 
 # -- fetching ------------------------------------------------------------------
