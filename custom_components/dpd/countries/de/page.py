@@ -262,6 +262,8 @@ SLOTS = ("Start", "OnTheRoad", "DeliveryDepot", "CarLoad", "Delivered")
 _ICON = re.compile(r"status_(\d+)\.svg")
 _MISSING_LOGGED: set[str] = set()
 _PANEL_LOGGED: set[str] = set()
+# The Versand panel carries no milestones at any stage (#35, #48).
+_TABS_WITHOUT_MILESTONES = frozenset({"sending"})
 _PAGER_LIKE = re.compile(
     r"pager|_(?:btn|lnk)(?:next|more|loadmore|showmore)\w*$", re.IGNORECASE
 )
@@ -359,7 +361,7 @@ def detail(page: Page, tab: str) -> dict[str, Any] | None:
     milestones = any(
         page.control(f"{_PREFIX}labStatus{slot}") is not None for slot in SLOTS
     )
-    if not milestones:
+    if not milestones and tab not in _TABS_WITHOUT_MILESTONES:
         _warn_no_milestones(tab)
     slots = []
     for slot in SLOTS:

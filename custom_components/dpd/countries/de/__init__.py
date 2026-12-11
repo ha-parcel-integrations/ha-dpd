@@ -65,6 +65,7 @@ _KNOWN_FLOW_TYPES = frozenset({"", "0", "1", "2"})
 _SENTENCE_STATUS: dict[str, ParcelStatus] = {
     "auftragsdaten übermittelt": ParcelStatus.REGISTERED,
     "unterwegs": ParcelStatus.IN_TRANSIT,
+    "paket unterwegs": ParcelStatus.IN_TRANSIT,
     "im paketzustellzentrum": ParcelStatus.IN_TRANSIT,
     "in zustellung": ParcelStatus.OUT_FOR_DELIVERY,
 }

@@ -306,21 +306,29 @@ def test_no_panel_is_none_and_warns_once(caplog):
 def test_a_panel_without_any_milestone_warns_once_for_its_tab(caplog):
     page = Page('<input id="ContentPlaceHolder1_hidParcelNo" value="x" />')
     with caplog.at_level(logging.WARNING):
-        panel = detail(page, "sending")
-        detail(page, "sending")
+        panel = detail(page, "returning")
+        detail(page, "returning")
     assert panel["slots"][0] == {"slot": "Start", "text": "", "date": ""}
     assert panel["weight_text"] == ""
     assert len(caplog.records) == 1
-    assert "sending" in caplog.records[0].getMessage()
+    assert "returning" in caplog.records[0].getMessage()
     assert not any("labStatus" in r.getMessage() for r in caplog.records)
 
 
 def test_each_tab_without_milestones_is_reported_on_its_own(caplog):
     page = Page('<input id="ContentPlaceHolder1_hidParcelNo" value="x" />')
     with caplog.at_level(logging.WARNING):
-        detail(page, "sending")
+        detail(page, "incoming")
         detail(page, "returning")
     assert len(caplog.records) == 2
+
+
+def test_the_sending_panel_without_milestones_is_expected(caplog):
+    page = Page('<input id="ContentPlaceHolder1_hidParcelNo" value="x" />')
+    with caplog.at_level(logging.WARNING):
+        panel = detail(page, "sending")
+    assert panel["identity"] == "x"
+    assert not caplog.records
 
 
 def test_a_panel_missing_one_milestone_date_names_the_date_control(caplog):

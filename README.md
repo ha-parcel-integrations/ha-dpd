@@ -270,7 +270,7 @@ For Germany the status follows the furthest of the five daily steps DPD lists
 for the parcel (data handed over is `registered`, on the road and at the depot
 are `in_transit`, in delivery is `out_for_delivery`, delivered is `delivered`).
 Where DPD shows no steps, a list line reading "Auftragsdaten übermittelt",
-"Unterwegs", "Im Paketzustellzentrum" or "In Zustellung" (with or without a day after it) decides, and "Unterwegs" and "Im Paketzustellzentrum" also count while only the first step is
+"Unterwegs", "Paket unterwegs", "Im Paketzustellzentrum" or "In Zustellung" (with or without a day after it) decides, and the three in-transit lines also count while only the first step is
 filled in. A parcel in delivery gets that day as its expected delivery
 day, from the in-delivery step or, when DPD leaves the steps empty, from the
 day in the list line.
