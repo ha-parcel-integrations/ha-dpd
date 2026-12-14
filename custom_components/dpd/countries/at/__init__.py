@@ -61,7 +61,7 @@ _STATE_NAME_MAP = {
 }
 _SEEN_STATE_NAMES: set[Any] = set()
 
-# Pre-release reporting. Each set makes its WARNING fire once per distinct
+# Unconfirmed-data reporting. Each set makes its WARNING fire once per distinct
 # observation for the lifetime of the process, never per poll.
 _SEEN_STAGES: set[Any] = set()
 _SEEN_INFO_TYPES: set[Any] = set()
@@ -344,7 +344,7 @@ def map_parcel_status_at(parcel: dict[str, Any]) -> ParcelStatus:
     if stage in (1, 2, 3):
         # 2 (ON_THE_WAY) and 3 (IN_DEPOT) are confirmed in-transit; 1 has not
         # been seen on a real parcel yet, so it is grouped with them and
-        # reported once so the gap closes from pre-release installs.
+        # reported once so the gap closes from real installs.
         if stage == 1:
             _warn_once(
                 _SEEN_STAGES,
