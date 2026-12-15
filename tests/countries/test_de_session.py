@@ -2,11 +2,14 @@
 
 import asyncio
 from contextlib import asynccontextmanager
+from http.cookies import SimpleCookie
 import logging
 import re
 from urllib.parse import urlparse
 
+import aiohttp
 import pytest
+from yarl import URL
 
 from custom_components.dpd.const import (
     DpdApiError,
@@ -73,6 +76,8 @@ class FakeDpd:
         self.served = 0
         self.expected_state = None
         self.yield_on_request = False
+        self.cookie_jar = aiohttp.CookieJar()
+        self.list_sessions = {}
 
     # -- helpers for the tests
     def selects(self):
@@ -184,6 +189,11 @@ class FakeDpd:
         if not self.portal_session or not self.hop_works:
             return FakeResponse(200, de_portal_page(signed_in=self.portal_session))
         self.my_session = True
+        cookies = self.cookie_jar.filter_cookies(URL(INBOX))
+        if "list_session" not in cookies:
+            key = str(len(self.list_sessions))
+            self.list_sessions[key] = [dict(row) for row in self.tabs["incoming"]]
+            self.cookie_jar.update_cookies({"list_session": key}, URL(INBOX))
         return redirect("https://my.dpd.de/myParcel.aspx?dpd_token=def456")
 
     def _my(self, method, parsed, data):
@@ -214,7 +224,9 @@ class FakeDpd:
                 return FakeResponse(200, self._inbox("incoming"))
             return redirect("/myParcel.aspx")
         if method == "GET":
-            return FakeResponse(200, self._inbox("incoming"))
+            cookie = self.cookie_jar.filter_cookies(URL(INBOX)).get("list_session")
+            rows = self.list_sessions[cookie.value] if cookie else None
+            return FakeResponse(200, self._inbox("incoming", rows=rows))
         if data["__VIEWSTATE"] != self.expected_state:
             return FakeResponse(200, "<html><title>Runtime Error</title></html>")
         target = data["__EVENTTARGET"]
@@ -264,7 +276,7 @@ class FakeDpd:
             signed_in=signed_in,
         )
 
-    def _inbox(self, tab, detail=None):
+    def _inbox(self, tab, detail=None, rows=None):
         self.served += 1
         token = f"{self.served}-{tab}"
         self.expected_state = f"VS-{token}"
@@ -272,7 +284,7 @@ class FakeDpd:
             len(self.tabs[name]) for name in ("incoming", "sending", "returning")
         )
         page = de_inbox_page(
-            self.tabs[tab],
+            self.tabs[tab] if rows is None else rows,
             token=token,
             counters=counts,
             detail=detail,
@@ -1044,3 +1056,41 @@ async def test_add_parcel_and_poll_share_the_lock():
     )
     assert len(site.logins()) == 1
     assert DE_BARCODE_2 in [p["barcode"] for p in inbox["incoming"]]
+
+
+# -- a list session that keeps serving its first list ------------------------
+
+
+@pytest.mark.parametrize("portal_expired", [False, True])
+async def test_every_poll_reads_a_list_session_of_its_own(portal_expired):
+    """The parcel host keeps a session's list as it was when it began (#51)."""
+    site = _site()
+    session = _session(site)
+    await session.async_get_inbox()
+    logins = len(site.logins())
+
+    site.tabs["incoming"][0]["sentence"] = "Paket zugestellt - 15.12.2026"
+    site.tabs["incoming"][0]["icon"] = 6
+    if portal_expired:
+        site.expire_all()
+    inbox = await session.async_get_inbox()
+
+    assert inbox["incoming"][0]["status_sentence"] == "Paket zugestellt - 15.12.2026"
+    assert len(site.logins()) == logins + portal_expired
+
+
+async def test_the_hop_keeps_the_portal_and_shared_cookies():
+    """Dropping those would cost a login on every poll."""
+    site = _site()
+    session = _session(site)
+    await session.async_login()
+    site.cookie_jar.update_cookies({"portal": "1"}, URL(PORTAL))
+    site.cookie_jar.update_cookies(
+        SimpleCookie("shared=1; Domain=dpd.de; Path=/"), URL(PORTAL)
+    )
+    site.cookie_jar.update_cookies({"old": "1"}, URL(INBOX))
+
+    await session.async_get_inbox()
+
+    assert set(site.cookie_jar.filter_cookies(URL(PORTAL))) == {"portal", "shared"}
+    assert "old" not in site.cookie_jar.filter_cookies(URL(INBOX))

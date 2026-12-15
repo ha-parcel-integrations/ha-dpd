@@ -11,9 +11,9 @@ parcel list, so a login happens only when the existing session is gone:
 2. sign in (at most once per poll).
 
 The hop from the portal dashboard is mandatory: without it the parcel list
-renders an empty inbox instead of asking for a login. Every poll hops, because
-reopening the parcel list on its own keeps serving the list as it stood at the
-last hop.
+renders an empty inbox instead of asking for a login. Every poll hops, and every
+hop starts without the parcel host's cookies: an existing session there can keep
+serving the list as it stood when that session began.
 """
 
 from __future__ import annotations
@@ -59,6 +59,7 @@ _MAX_REDIRECTS = 8
 _REDIRECT_STATUSES = frozenset({301, 302, 303, 307, 308})
 _CAPTCHA_BACKOFF_SECONDS = 6 * 60 * 60
 _UNOPENED_BACKOFF_SECONDS = 60 * 60
+_PARCEL_HOST = "my.dpd.de"
 _HOP_TARGET = "ctl00$cphBody$ctl00$btnHomeMyParcel"
 _ADD_INPUT = "ctl00$ContentPlaceHolder1$txtHomeTrackYourParcel"
 _ADD_TARGET = "ctl00$ContentPlaceHolder1$btnHomeTrackYourParcel"
@@ -250,7 +251,12 @@ class DpdDeSession:
         raise DpdApiError(200)
 
     async def _async_hop(self, portal_html: str) -> str:
-        """Open the parcel list from the portal dashboard."""
+        """Open the parcel list from the portal dashboard, in a new session.
+
+        Only the parcel host's own cookies go; the portal's stay, so this
+        costs no login.
+        """
+        self._session.cookie_jar.clear_domain(_PARCEL_HOST)
         return await self._postback(DPD_DE_PORTAL_HOME_URL, portal_html, _HOP_TARGET)
 
     async def _async_login_and_open(self, *, respect_backoff: bool) -> str:

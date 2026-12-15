@@ -113,8 +113,9 @@ are in `carrier-research/dpd/`, not here. The tripwires:
   concurrently.** A stale state is an error page, which is a `DpdApiError`.
 - **Own cookie jar per entry**, never the shared HA session. **Log in as rarely
   as possible**: hop with the existing cookies, and log in only after a
-  *clean* signed-out answer. Every poll hops: reopening the parcel list alone
-  serves it as it stood at the last hop (#44). Any error in the hop fails the
+  *clean* signed-out answer. Every poll hops, and the hop drops the parcel
+  host's cookies first, never the portal's: hopping on the old ones still served
+  a stale list (#44, #51). Any error in the hop fails the
   poll without a login, and a login that opens nothing backs off an hour.
 - **The captcha is server-toggled.** It is a `DpdApiError` (setup: not ready,
   poll: failed update), never reauth. Setup and polls back off full logins six

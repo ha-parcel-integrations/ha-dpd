@@ -189,9 +189,10 @@ signed-out answer, not an error.
 
 **Log in as rarely as possible.** Each poll repeats the hop with the existing
 cookies, and logs in (at most once, under a lock) only after a *clean*
-signed-out answer. It never reopens the parcel list on its own: that keeps
-serving the list as it stood at the last hop, so a parcel's status froze until
-the entry was reloaded (#44). An HTTP error, an error page or a changed layout
+signed-out answer. It never reopens the parcel list on its own, and each hop
+first drops the parcel host's cookies (the portal's stay, so it costs no login):
+with those cookies kept, a parcel's status still froze until the entry was
+reloaded, even though every poll hopped (#44, #51). An HTTP error, an error page or a changed layout
 in the hop fails the poll with no login, since a login cannot fix them and repeated
 logins may be what switches the captcha on. A login after which the list still
 does not open fails the poll and blocks further logins for an hour.
