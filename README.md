@@ -178,6 +178,10 @@ actually doing:
   since it's the only way to discover a new shipment that appears on the
   account without going through Home Assistant. Delivered parcels never
   affect the cadence — only what's still in transit counts.
+- **After an error** — when one check fails on a DPD server error or a lost
+  connection, your parcels stay as they were and DPD is tried again after 5
+  minutes, also during quiet hours. Only if that fails too do the sensors
+  become unavailable. **Last update** keeps showing the last check that worked.
 - A small, fixed per-install offset is added on top, so not every DPD
   installation out there polls at exactly the same second.
 

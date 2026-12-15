@@ -480,7 +480,8 @@ and are untouched.
 
 The per-config-entry timestamp sensor `next_update` has diagnostic entity
 category and estimates the next automatic update as the last successful
-retrieval plus the current coordinator interval. The existing `last_update`
+retrieval plus the current coordinator interval; while data is kept over a
+failed poll it counts from that poll instead. The existing `last_update`
 entity remains unchanged. An unknown estimate is distinct from a failed
 coordinator update (unavailable). `poll_paused` is true only when automatic
 polling is disabled or the coordinator has no update interval; the overnight
@@ -520,8 +521,18 @@ get the same cadence logic:
   added to every computed interval so installs don't all hit a tier boundary
   or an anchor in the same second.
 
+**One failed poll does not empty the sensors (#53).** `_async_update_data`
+returns the last data once when a poll fails on a server error (5xx), a timeout
+or a lost connection, and retries after `RETRY_INTERVAL_MINUTES` (5). A second
+failure in a row raises as usual. Everything else raises at once: a credential
+rejection, a captcha, a changed page, a 4xx, and any failure before there is
+data. The retry may land inside the quiet window; moved to the next anchor, the
+old data would stand until 06:00. A kept poll leaves `last_update_success` true,
+so code that needs proof of an answer (`dpd.track_parcel`) also checks
+`consecutive_failures`, and `last_success_time` does not move.
+
 Diagnostics surfaces the result under `"polling"` (`current_tier_minutes`,
-`update_interval_seconds`); `current_tier_minutes` is `None` until the first
+`update_interval_seconds`, `consecutive_failures`); `current_tier_minutes` is `None` until the first
 successful refresh.
 
 ### History is opt-in, default OFF

@@ -115,7 +115,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
 
         # DPD answering is not proof: only the account's own list is.
         await coordinator.async_refresh()
-        if not coordinator.last_update_success:
+        if not coordinator.last_update_success or coordinator.consecutive_failures:
             raise HomeAssistantError("Could not reach DPD to confirm the parcel")
         if not coordinator.knows_parcel(number):
             raise HomeAssistantError(

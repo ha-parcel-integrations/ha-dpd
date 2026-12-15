@@ -30,6 +30,7 @@ from .const import (
     MID_INTERVAL_MINUTES,
     QUIET_WINDOW_END_HOUR,
     QUIET_WINDOW_START_HOUR,
+    RETRY_INTERVAL_MINUTES,
     STAGGER_MINUTES,
     ParcelStatus,
 )
@@ -137,6 +138,21 @@ def _next_update_interval(now: datetime, tier_minutes: int, entry_id: str) -> ti
     return candidate - now
 
 
+def _is_transient(err: Exception) -> bool:
+    """Whether a failed poll is likely to pass on its own.
+
+    Only server errors, timeouts and lost connections. A captcha, a changed
+    page or a refusal does not get better by showing old parcels.
+    """
+    if isinstance(err, UpdateFailed) and isinstance(err.__cause__, DpdApiError):
+        return err.__cause__.status_code >= 500
+    if isinstance(err, aiohttp.ClientResponseError):
+        return err.status >= 500
+    return isinstance(
+        err, (TimeoutError, aiohttp.ClientConnectionError, aiohttp.ClientPayloadError)
+    )
+
+
 class DpdCoordinator(DataUpdateCoordinator[dict[str, list[dict]]]):
     """Coordinator that polls the DPD parcels API on a dynamic schedule.
 
@@ -233,6 +249,11 @@ class DpdCoordinator(DataUpdateCoordinator[dict[str, list[dict]]]):
         # sensor so users can alert on a silently-stale integration (the
         # count sensors only change when a value changes, not every poll).
         self.last_success_time: datetime | None = None
+        # Failed polls in a row. ``last_update_success`` stays true through the
+        # first transient one, so code that needs a real answer checks this.
+        self.consecutive_failures = 0
+        # When the current data was kept over a failed poll, else ``None``.
+        self.kept_data_since: datetime | None = None
         # Tier last computed by _hottest_tier_minutes — surfaced in
         # diagnostics. None until the first successful refresh.
         self._current_tier_minutes: int | None = None
@@ -282,8 +303,26 @@ class DpdCoordinator(DataUpdateCoordinator[dict[str, list[dict]]]):
 
     async def _async_update_data(self) -> dict[str, list[dict]]:
         try:
-            return await self._async_poll()
-        except Exception:
+            result = await self._async_poll()
+        except Exception as err:
+            self.consecutive_failures += 1
+            self.kept_data_since = None
+            if (
+                self.consecutive_failures == 1
+                and self.data is not None
+                and _is_transient(err)
+            ):
+                # Not moved out of the quiet window: that would show the old
+                # data until 06:00.
+                self.kept_data_since = datetime.now(UTC)
+                self.update_interval = timedelta(minutes=RETRY_INTERVAL_MINUTES)
+                _LOGGER.debug(
+                    "DPD poll failed (%r); keeping the last parcels and trying "
+                    "again in %s minutes",
+                    err,
+                    RETRY_INTERVAL_MINUTES,
+                )
+                return self.data
             # The base class keeps the last interval after a failure, which
             # after an overnight poll is the whole quiet window.
             now = dt_util.now()
@@ -297,6 +336,9 @@ class DpdCoordinator(DataUpdateCoordinator[dict[str, list[dict]]]):
                 self.config_entry.entry_id,
             )
             raise
+        self.consecutive_failures = 0
+        self.kept_data_since = None
+        return result
 
     async def _async_poll(self) -> dict[str, list[dict]]:
         if self._de_session is not None:

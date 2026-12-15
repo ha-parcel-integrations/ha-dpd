@@ -2,6 +2,7 @@
 
 from unittest.mock import AsyncMock, patch
 
+import aiohttp
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_EMAIL, CONF_PASSWORD
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
@@ -194,6 +195,21 @@ async def test_dpd_unreachable(hass, dpd):
     dpd["add_error"] = DpdApiError(502)
     with pytest.raises(HomeAssistantError, match="Could not reach DPD"):
         await _call(hass, tracking_code=NEW)
+
+
+@pytest.mark.asyncio
+async def test_a_refresh_that_kept_the_old_data_is_no_confirmation(hass, dpd):
+    entry = _add_entry(hass)
+    await _setup(hass, entry)
+    with (
+        patch(
+            "custom_components.dpd.DpdApiClient.async_get_parcels",
+            new=AsyncMock(side_effect=aiohttp.ServerDisconnectedError),
+        ),
+        pytest.raises(HomeAssistantError, match="to confirm the parcel"),
+    ):
+        await _call(hass, tracking_code=NEW)
+    assert entry.runtime_data.coordinator.last_update_success
 
 
 @pytest.mark.asyncio

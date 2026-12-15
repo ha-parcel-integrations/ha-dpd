@@ -236,6 +236,7 @@ async def async_get_config_entry_diagnostics(
                 if coordinator.update_interval
                 else None
             ),
+            "consecutive_failures": coordinator.consecutive_failures,
         },
         "incoming_active": async_redact_data(
             data.get("incoming_active", []), TO_REDACT

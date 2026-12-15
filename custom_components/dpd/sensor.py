@@ -506,12 +506,16 @@ class DpdNextUpdateSensor(CoordinatorEntity[DpdCoordinator], SensorEntity):
 
     @property
     def native_value(self) -> datetime | None:
-        """Estimate the next update from the successful poll and effective interval."""
+        """Estimate the next update from the last poll and effective interval.
+
+        The retry after a failed poll counts from that poll, not from the last
+        successful one.
+        """
         interval = self.coordinator.update_interval
         last_success = self.coordinator.last_success_time
         if self._entry.pref_disable_polling or interval is None or last_success is None:
             return None
-        return last_success + interval
+        return (self.coordinator.kept_data_since or last_success) + interval
 
     @property
     def extra_state_attributes(self) -> dict[str, bool]:

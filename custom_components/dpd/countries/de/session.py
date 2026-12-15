@@ -134,7 +134,7 @@ class DpdDeSession:
             headers["Origin"] = f"{parsed.scheme}://{parsed.netloc}"
         for _ in range(_MAX_REDIRECTS):
             if not _allowed_host(url):
-                raise DpdApiError(502)
+                raise DpdApiError(310)
             if _ERROR_PAGE.search(url):
                 raise DpdApiError(500)
             async with self._session.request(

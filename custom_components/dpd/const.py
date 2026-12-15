@@ -373,6 +373,8 @@ QUIET_WINDOW_END_HOUR = 6
 # through this integration.
 HOT_INTERVAL_MINUTES = 15
 MID_INTERVAL_MINUTES = 45
+# After one transient failure: how soon to try again while the last data stays.
+RETRY_INTERVAL_MINUTES = 5
 HOT_LOOKAHEAD_HOURS = 1
 
 # Small, stable per-install offset added to every computed interval so

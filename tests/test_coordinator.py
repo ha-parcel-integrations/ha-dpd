@@ -4,6 +4,7 @@ from datetime import UTC, datetime, timedelta
 from unittest.mock import ANY, AsyncMock, MagicMock, patch
 from zoneinfo import ZoneInfo
 
+import aiohttp
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.update_coordinator import UpdateFailed
@@ -21,6 +22,7 @@ from custom_components.dpd.const import (
     KNOWN_CAPABILITIES,
     MID_INTERVAL_MINUTES,
     PENDING_CAPABILITIES_BY_VARIANT,
+    RETRY_INTERVAL_MINUTES,
     STAGGER_MINUTES,
     DpdCaptchaError,
     ParcelStatus,
@@ -3003,3 +3005,95 @@ def test_a_poll_just_before_an_anchor_does_not_loop():
         interval = _next_update_interval(early, HOT_INTERVAL_MINUTES, "entry-1")
         assert interval is not None
         assert early + interval - timedelta(seconds=1) > anchor
+
+
+# -- one transient failure keeps the last data -------------------------------
+
+
+def _api_failure(error):
+    failure = UpdateFailed("DPD error")
+    failure.__cause__ = error
+    return failure
+
+
+def _response_error(status):
+    return aiohttp.ClientResponseError(MagicMock(), (), status=status)
+
+
+async def _loaded_coordinator(hass):
+    client = MagicMock()
+    client.async_get_parcels = AsyncMock(return_value=envelope())
+    coordinator = DpdCoordinator(hass, client, _mock_entry())
+    await coordinator.async_refresh()
+    assert coordinator.last_update_success
+    return coordinator
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        _api_failure(DpdApiError(500)),
+        _api_failure(DpdApiError(503)),
+        _response_error(502),
+        TimeoutError(),
+        aiohttp.ServerDisconnectedError(),
+        aiohttp.ClientPayloadError(),
+    ],
+)
+async def test_one_transient_failure_keeps_the_data_the_second_does_not(hass, error):
+    coordinator = await _loaded_coordinator(hass)
+    data, last_success = coordinator.data, coordinator.last_success_time
+
+    with patch.object(coordinator, "_async_poll", side_effect=error):
+        await coordinator.async_refresh()
+        assert coordinator.last_update_success
+        assert coordinator.data is data
+        assert coordinator.last_success_time == last_success
+        assert coordinator.consecutive_failures == 1
+        assert coordinator.kept_data_since is not None
+        assert coordinator.update_interval == timedelta(minutes=RETRY_INTERVAL_MINUTES)
+
+        await coordinator.async_refresh()
+        assert not coordinator.last_update_success
+        assert coordinator.consecutive_failures == 2
+        assert coordinator.kept_data_since is None
+        assert coordinator.update_interval != timedelta(minutes=RETRY_INTERVAL_MINUTES)
+
+    await coordinator.async_refresh()
+    assert coordinator.last_update_success
+    assert coordinator.consecutive_failures == 0
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        _api_failure(DpdApiError(200)),
+        _api_failure(DpdApiError(310)),
+        _api_failure(DpdApiError(429)),
+        _api_failure(DpdCaptchaError()),
+        _response_error(200),
+        ConfigEntryAuthFailed(),
+    ],
+)
+async def test_any_other_failure_is_shown_at_once(hass, error):
+    coordinator = await _loaded_coordinator(hass)
+
+    with patch.object(coordinator, "_async_poll", side_effect=error):
+        await coordinator.async_refresh()
+
+    assert not coordinator.last_update_success
+    assert coordinator.kept_data_since is None
+
+
+async def test_the_retry_is_not_moved_out_of_the_quiet_window(hass):
+    coordinator = await _loaded_coordinator(hass)
+    midnight = datetime(2026, 1, 15, 0, 0, 5, tzinfo=UTC)
+    failing = patch.object(coordinator, "_async_poll", side_effect=TimeoutError)
+    clock = patch(
+        "custom_components.dpd.coordinator.dt_util.now", return_value=midnight
+    )
+    with failing, clock:
+        await coordinator.async_refresh()
+        assert coordinator.update_interval == timedelta(minutes=RETRY_INTERVAL_MINUTES)
+        await coordinator.async_refresh()
+        assert coordinator.update_interval > timedelta(hours=5)

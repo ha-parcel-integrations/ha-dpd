@@ -65,6 +65,12 @@ tier, not hot. Surfaced in diagnostics under `"polling"`
 dropdown (Phase 1, shipped 2.12.0) is gone; a stale stored value is never read.
 Full model: [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
+**One transient failure keeps the last data** (#53): 5xx, timeout or lost
+connection only, one poll only, retried after 5 minutes, also in the quiet
+window. Never extend it to auth, captcha or changed-page errors, or to more
+polls. `last_update_success` stays true through it, so anything that needs a
+real answer also checks `consecutive_failures`.
+
 **Four transports, one dispatch point** — `DpdCoordinator._async_update_data`
 branches on which session `__init__.py` constructed (`_de_session` →
 `_async_fetch_de`, `_pl_session` → `_async_fetch_pl`, `_at_session` →

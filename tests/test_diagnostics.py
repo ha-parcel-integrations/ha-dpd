@@ -41,6 +41,7 @@ def _entry_with_runtime_data(
     # "polling" block below would carry a MagicMock instead of a real value.
     coordinator.current_tier_minutes = current_tier_minutes
     coordinator.update_interval = update_interval
+    coordinator.consecutive_failures = 0
 
     entry = MagicMock()
     entry.data = {"email": "user@example.com", "password": "secret", "bu": "DPD-NL"}
@@ -137,6 +138,7 @@ async def test_diagnostics_surfaces_polling_state():
     assert result["polling"] == {
         "current_tier_minutes": 15,
         "update_interval_seconds": 15 * 60,
+        "consecutive_failures": 0,
     }
 
 
@@ -147,6 +149,7 @@ async def test_diagnostics_polling_handles_suspended_interval():
     assert result["polling"] == {
         "current_tier_minutes": None,
         "update_interval_seconds": None,
+        "consecutive_failures": 0,
     }
 
 

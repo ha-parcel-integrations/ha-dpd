@@ -631,6 +631,7 @@ def test_next_update_sensor_estimates_schedule_and_distinguishes_pause():
     coordinator.last_update_success = True
     moment = datetime(2026, 6, 30, 0, 0, tzinfo=UTC)
     coordinator.last_success_time = moment
+    coordinator.kept_data_since = None
     coordinator.update_interval = timedelta(minutes=31)
     sensor = DpdNextUpdateSensor(coordinator, entry)
     assert sensor.unique_id == f"{entry.entry_id}_next_update"
@@ -652,5 +653,8 @@ def test_next_update_sensor_estimates_schedule_and_distinguishes_pause():
     assert sensor.native_value is None
     assert sensor.extra_state_attributes == {"poll_paused": False}
     coordinator.last_success_time = moment
+    coordinator.kept_data_since = moment + timedelta(minutes=45)
+    coordinator.update_interval = timedelta(minutes=5)
+    assert sensor.native_value == moment + timedelta(minutes=50)
     coordinator.last_update_success = False
     assert not sensor.available

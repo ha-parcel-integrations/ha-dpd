@@ -734,7 +734,7 @@ async def test_a_redirect_to_a_foreign_host_is_refused():
     site._respond = lambda m, u, d: redirect("https://example.invalid/x")
     with pytest.raises(DpdApiError) as err:
         await session._fetch("GET", INBOX)
-    assert err.value.status_code == 502
+    assert err.value.status_code == 310
     assert len(site.calls) == 1
 
 
