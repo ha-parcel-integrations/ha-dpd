@@ -156,7 +156,7 @@ default template works.
 
 The selector's option values are lower-case (`dpd-nl`, not `DPD-NL`) because
 they double as translation keys and hassfest requires `[a-z0-9-_]+` with no
-upper-case — the same rule that bit `ha-gls`'s country selector.
+upper-case.
 `async_step_user` immediately `.upper()`s the submitted value before use or
 storage; the stored and internal `bu` value everywhere else (API calls,
 `unique_id`, `entry.data`) stays upper-case. **Do not "simplify" this to a
@@ -536,8 +536,8 @@ of DPD's event codes is mapped (see `carrier-research/dpd/api/parcels.md`).
 
 DPD splits server-side into `incomingShipments` / `sendingShipments`, so a
 return the account ships back lands in `sendingShipments` and flows into the
-outgoing sensors automatically — **no `isReturn` filtering needed here**,
-unlike DHL. `_async_update_data` splits `sendingShipments` into active plus
+outgoing sensors automatically — **no `isReturn` filtering needed here**.
+`_async_update_data` splits `sendingShipments` into active plus
 delivered via the shared `_apply_delivered_filter`, feeding
 `DpdOutgoingDeliveredParcelsSensor`.
 

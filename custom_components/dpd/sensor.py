@@ -429,8 +429,7 @@ class DpdAwaitingPickupSensor(CoordinatorEntity[DpdCoordinator], SensorEntity):
 
     A parcel is counted when it is destined for a ParcelShop (``pickup``) and
     its status is ``at_pickup_point`` — DPD's ``AVAILABLE_FOR_COLLECTION``
-    description. Mirrors the awaiting-pickup sensor on the DHL and PostNL
-    integrations.
+    description.
     """
 
     _attr_has_entity_name = True

@@ -736,7 +736,7 @@ def normalize_parcel(
 ) -> dict:
     """Return a carrier-agnostic parcel dict with the DPD payload under ``raw``.
 
-    Mirrors the shape every other carrier integration (DHL, PostNL)
+    Mirrors the shape every other carrier integration
     publishes, so the parcel aggregator and cross-carrier dashboards
     can read parcels the same way regardless of source. The original
     DPD shipment object stays available under ``raw``.

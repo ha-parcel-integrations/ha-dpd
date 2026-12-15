@@ -1,7 +1,7 @@
 """Tests for the Follow My Parcel methods on DpdApiClient.
 
 The main parcels / auth API has broader test coverage planned in
-DPD 2.0.0 Phase 6d (mirroring ha-dhl-nl's test_api.py). This file
+DPD 2.0.0 Phase 6d. This file
 focuses on the FMP sub-API shipped in 1.3.0.
 """
 
