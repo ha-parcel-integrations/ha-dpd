@@ -610,6 +610,14 @@ def test_known_slot_texts_do_not_warn(caplog):
     assert not [m for m in _warnings(caplog) if "milestone text" in m]
 
 
+def test_the_order_data_start_wording_is_known_and_registered(caplog):
+    slots = _slots(("Auftragsdaten an DPD übermittelt", "15.10."))
+    with caplog.at_level(logging.WARNING):
+        result = normalize_parcel_de(_parcel("U", 1, slots), today=TODAY)
+    assert result["status"] == ParcelStatus.REGISTERED
+    assert not [m for m in _warnings(caplog) if "milestone text" in m]
+
+
 def test_a_new_flow_type_warns_once(caplog):
     slots = _slots((_START, "15.10."))
     with caplog.at_level(logging.WARNING):

@@ -87,6 +87,7 @@ _KNOWN_SLOT_TEXTS = frozenset(
     text.casefold()
     for text in (
         "Paketinfo an DPD übergeben",
+        "Auftragsdaten an DPD übermittelt",
         "Paket unterwegs",
         "Paket im Paketzustellzentrum",
         "Paket in Zustellung",
