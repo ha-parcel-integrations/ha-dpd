@@ -36,6 +36,8 @@ def reset_one_shot_warnings():
     de_session._WARNED.clear()
     de_session._CAPTCHA_UNTIL.clear()
     de_session._UNOPENED_UNTIL.clear()
+    de_session._REJECTED_UNTIL.clear()
+    de_session._REJECTIONS.clear()
     general._unknown_descriptions_logged.clear()
     general._unknown_event_types_logged.clear()
     at._SEEN_STAGES.clear()

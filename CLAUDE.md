@@ -134,7 +134,10 @@ are in `carrier-research/dpd/`, not here. The tripwires:
   field**, not in a message element (`#24`): `login_rejected()` reads that
   field's `value` and anything but the echoed address is the message. Its
   `placeholder` is deliberately not read — a pristine form carries a hint
-  there, which would reauth every unexplained re-render.
+  there, which would reauth every unexplained re-render. DPD can also reject
+  correct credentials for a while (#56), so a *stored* login only reaches
+  reauth after three rejections over at least two hours, ten minutes apart or
+  more; until then it is a `DpdApiError`. The config flow rejects at once.
 - **Dated milestones decide the status, the icon number is a DPD code and never
   overrides them, and `retour` beats delivered.** Five whole list sentences are
   matched exactly (a trailing " - dd.mm.yyyy" is ignored): "Auftragsdaten

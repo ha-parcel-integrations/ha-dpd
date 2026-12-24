@@ -59,6 +59,9 @@ _MAX_REDIRECTS = 8
 _REDIRECT_STATUSES = frozenset({301, 302, 303, 307, 308})
 _CAPTCHA_BACKOFF_SECONDS = 6 * 60 * 60
 _UNOPENED_BACKOFF_SECONDS = 60 * 60
+_REJECTED_BACKOFF_SECONDS = 10 * 60
+_REJECTED_MIN_COUNT = 3
+_REJECTED_MIN_SECONDS = 2 * 60 * 60
 _PARCEL_HOST = "my.dpd.de"
 _HOP_TARGET = "ctl00$cphBody$ctl00$btnHomeMyParcel"
 _ADD_INPUT = "ctl00$ContentPlaceHolder1$txtHomeTrackYourParcel"
@@ -73,12 +76,17 @@ _TAB_TARGETS = {
 _ERROR_PAGE = re.compile(r"/error\.aspx|showerror", re.IGNORECASE)
 _ERROR_TITLE = re.compile(r"<title>[^<]*runtime error", re.IGNORECASE)
 
-# Both back-offs are properties of the account's recent login history, so they
+# The back-offs are properties of the account's recent login history, so they
 # outlive the session object (a reload builds a new one). A login that opened
 # nothing is held off for less time than a captcha: it may only mean a changed
 # page, and must not turn into a login on every poll.
 _CAPTCHA_UNTIL: dict[str, float] = {}
 _UNOPENED_UNTIL: dict[str, float] = {}
+_REJECTED_UNTIL: dict[str, float] = {}
+# DPD Germany can reject correct credentials for a while (#56), so a stored
+# login only counts as wrong once the rejections persist:
+# account -> (time of the first rejection, number of rejections).
+_REJECTIONS: dict[str, tuple[float, int]] = {}
 _WARNED: set[str] = set()
 
 
@@ -203,11 +211,27 @@ class DpdDeSession:
         key, now = self._email.lower(), time.monotonic()
         if _CAPTCHA_UNTIL.get(key, 0.0) > now:
             raise DpdCaptchaError
-        if _UNOPENED_UNTIL.get(key, 0.0) > now:
+        if max(_UNOPENED_UNTIL.get(key, 0.0), _REJECTED_UNTIL.get(key, 0.0)) > now:
             raise DpdApiError(200)
 
+    def _record_rejection(self) -> bool:
+        """Count a rejection of the stored login; return whether it persists."""
+        key, now = self._email.lower(), time.monotonic()
+        first, count = _REJECTIONS.get(key, (now, 0))
+        count += 1
+        _REJECTIONS[key] = (first, count)
+        if count >= _REJECTED_MIN_COUNT and now - first >= _REJECTED_MIN_SECONDS:
+            return True
+        _REJECTED_UNTIL[key] = now + _REJECTED_BACKOFF_SECONDS
+        return False
+
     async def _async_full_login(self, *, respect_backoff: bool) -> str:
-        """Sign in and return the portal dashboard page."""
+        """Sign in and return the portal dashboard page.
+
+        ``respect_backoff`` marks an automatic login with stored credentials.
+        Its rejection is only a credential error once it persists; credentials
+        the user just entered are rejected at once.
+        """
         if respect_backoff:
             self._check_backoff()
         async with self._session.request(
@@ -229,6 +253,9 @@ class DpdDeSession:
         if status in _REDIRECT_STATUSES:
             target = urljoin(DPD_DE_LOGIN_URL, location)
             if urlparse(target).hostname == "portal.dpd.de" and "dpd_token=" in target:
+                key = self._email.lower()
+                _REJECTIONS.pop(key, None)
+                _REJECTED_UNTIL.pop(key, None)
                 return await self._fetch("GET", target)
             raise DpdApiError(status)
         if status != 200:
@@ -247,7 +274,13 @@ class DpdDeSession:
             )
             raise DpdCaptchaError
         if login_rejected(body, self._email):
-            raise DpdAuthError("DPD Germany rejected the login")
+            if not respect_backoff or self._record_rejection():
+                raise DpdAuthError("DPD Germany rejected the login")
+            _LOGGER.warning(
+                "DPD Germany rejected the stored login. This can be temporary, "
+                "so the integration tries again later and only asks to "
+                "re-authenticate if it keeps happening"
+            )
         raise DpdApiError(200)
 
     async def _async_hop(self, portal_html: str) -> str:

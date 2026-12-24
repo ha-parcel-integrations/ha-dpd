@@ -627,6 +627,86 @@ async def test_only_the_config_flow_bypasses_the_backoff_and_a_success_clears_it
     assert len(site.logins()) == 3
 
 
+@pytest.mark.parametrize("mode", ["rejected", "rejected_field"])
+async def test_a_stored_login_is_only_an_auth_error_once_rejections_persist(
+    monkeypatch, caplog, mode
+):
+    clock = [1000.0]
+    monkeypatch.setattr(de_session.time, "monotonic", lambda: clock[0])
+    site = _site(login_mode=mode)
+
+    async def automatic_login():
+        # A new session each time, as a reload or setup retry makes one.
+        await _session(site).async_login(respect_backoff=True)
+
+    with pytest.raises(DpdApiError) as err:
+        await automatic_login()
+    assert type(err.value) is DpdApiError
+    assert "rejected the stored login" in caplog.text
+    assert EMAIL not in caplog.text
+
+    # Within ten minutes: no login attempt at all, at setup or on a poll.
+    clock[0] += 9 * 60
+    with pytest.raises(DpdApiError):
+        await automatic_login()
+    with pytest.raises(DpdApiError):
+        await _session(site).async_get_inbox()
+    assert len(site.logins()) == 1
+
+    # Enough rejections, but not for long enough yet.
+    for _ in range(3):
+        clock[0] += 11 * 60
+        with pytest.raises(DpdApiError):
+            await automatic_login()
+    assert len(site.logins()) == 4
+
+    clock[0] += 2 * 3600
+    with pytest.raises(DpdAuthError):
+        await automatic_login()
+
+
+async def test_two_rejections_far_apart_are_not_an_auth_error(monkeypatch):
+    clock = [1000.0]
+    monkeypatch.setattr(de_session.time, "monotonic", lambda: clock[0])
+    session = _session(_site(login_mode="rejected"))
+    for _ in range(2):
+        with pytest.raises(DpdApiError):
+            await session.async_get_inbox()
+        clock[0] += 3 * 3600
+    with pytest.raises(DpdAuthError):
+        await session.async_get_inbox()
+
+
+async def test_a_successful_login_forgets_earlier_rejections(monkeypatch):
+    clock = [1000.0]
+    monkeypatch.setattr(de_session.time, "monotonic", lambda: clock[0])
+    site = _site(login_mode="rejected")
+    session = _session(site)
+    for _ in range(2):
+        with pytest.raises(DpdApiError):
+            await session.async_get_inbox()
+        clock[0] += 3600
+
+    site.login_mode = "ok"
+    assert (await session.async_get_inbox())["incoming"]
+    assert not de_session._REJECTIONS and not de_session._REJECTED_UNTIL
+
+    site.expire_all()
+    site.login_mode = "rejected"
+    clock[0] += 3600
+    with pytest.raises(DpdApiError):
+        await session.async_get_inbox()
+
+
+async def test_the_config_flow_rejects_at_once_and_does_not_count():
+    site = _site(login_mode="rejected")
+    for _ in range(2):
+        with pytest.raises(DpdAuthError):
+            await _session(site).async_login()
+    assert len(site.logins()) == 2
+    assert not de_session._REJECTIONS and not de_session._REJECTED_UNTIL
+
+
 # -- error table -----------------------------------------------------------
 
 

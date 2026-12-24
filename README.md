@@ -130,6 +130,9 @@ integration logs a warning, keeps showing the last data and waits six hours
 between sign-in attempts. A reload does not retry sooner; signing in again
 through the integration's re-authenticate option (or re-adding it) does.
 Signing in once at dpd.com in your browser may clear it.
+DPD sometimes rejects a correct login for a while. The integration then logs a
+warning and tries again, and only asks you to re-authenticate if the rejections
+go on for two hours or more.
 
 For Austria, use the email address and password of your
 [mydpd.at](https://www.mydpd.at) account. **If you created that account with
@@ -393,7 +396,7 @@ The raw payload is only logged when there is at least one incoming or outgoing s
 | `invalid_auth` error during setup | Wrong email or password |
 | `captcha` error during setup, or a captcha warning in the log | DPD Germany is asking for a captcha at login. Sign in once at dpd.com in your browser, then try again |
 | `cannot_connect` error during setup | DPD API is unreachable; check your network |
-| Re-authentication prompt appears | DPD session expired and could not be refreshed silently; log in again |
+| Re-authentication prompt appears | DPD session expired and could not be refreshed silently; log in again. For Germany: DPD kept rejecting the stored login for two hours or more |
 | Sensors not updating | Check **Settings → System → Logs** for `dpd` entries |
 
 ## Related integrations

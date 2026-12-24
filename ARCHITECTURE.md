@@ -211,6 +211,14 @@ element, so `login_rejected()` reads that field's value and treats anything
 other than the echoed address as the message; a re-rendered form without one
 stays "cannot connect".
 
+DPD can reject correct credentials for a while (#56), so one rejection of the
+stored login proves nothing. Setup and polls raise `DpdApiError` instead (not
+ready, or a failed update) and wait ten minutes before the next login. Only
+after three rejections, the first at least two hours ago, does it become a
+`DpdAuthError` and so reauth. The count is module-level like the back-offs,
+starts over when Home Assistant restarts, and any accepted login clears it. The
+config flow is exempt: credentials the user just typed are rejected at once.
+
 **Postbacks chain on the previous response's form state** and never run
 concurrently. A poll reads the Empfang tab, then Versand and Retoure only when
 their counters are non-zero; per row it fetches the milestone panel unless the
