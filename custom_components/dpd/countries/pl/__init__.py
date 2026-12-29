@@ -87,6 +87,17 @@ def _status_timestamp(status: dict[str, Any]) -> Any:
     return status.get("date") or status.get("create_time") or status.get("createTime")
 
 
+def _sender(sender: Any) -> str | None:
+    if not isinstance(sender, dict):
+        return None
+    # Business senders often fill in only the company.
+    for key in ("name", "company"):
+        value = sender.get(key)
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    return None
+
+
 def normalize_parcel_pl(
     parcel: dict[str, Any], *, include_history: bool = False
 ) -> dict[str, Any]:
@@ -141,7 +152,7 @@ def normalize_parcel_pl(
     return {
         "carrier": "DPD Polska",
         "barcode": parcel.get("waybill"),
-        "sender": ((parcel.get("sender") or {}).get("name")),
+        "sender": _sender(parcel.get("sender")),
         "receiver": None,
         "contents": None,
         "status": status,

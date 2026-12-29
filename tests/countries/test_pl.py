@@ -1,5 +1,7 @@
 """Tests for DPD Polska canonical normalization."""
 
+import pytest
+
 from custom_components.dpd.const import ParcelStatus
 from custom_components.dpd.countries.pl import (
     _timestamp,
@@ -35,6 +37,25 @@ def test_normalize_maps_canonical_fields_and_keeps_the_full_raw_response():
     assert parcel["planned_to"] == "2026-09-10T23:59:59+02:00"
     assert parcel["history"] is None
     assert parcel["raw"] == _parcel()
+
+
+@pytest.mark.parametrize(
+    ("sender", "expected"),
+    [
+        ({"name": " Jan Kowalski "}, "Jan Kowalski"),
+        ({"company": " Example Ltd "}, "Example Ltd"),
+        ({"name": "  ", "company": "Example Ltd"}, "Example Ltd"),
+        ({"name": None, "company": "Example Ltd"}, "Example Ltd"),
+        ({"name": "Jan Kowalski", "company": "Example Ltd"}, "Jan Kowalski"),
+        ({"name": "", "company": " "}, None),
+        ({"name": 1, "company": ["Example Ltd"]}, None),
+        ({}, None),
+        (None, None),
+        ("Example Ltd", None),
+    ],
+)
+def test_normalize_reads_the_sender_name_then_company(sender, expected):
+    assert normalize_parcel_pl({**_parcel(), "sender": sender})["sender"] == expected
 
 
 def test_normalize_includes_history_only_when_requested():
