@@ -1,6 +1,6 @@
 # Working in this repository
 
-Home Assistant custom integration for DPD parcel tracking. Distributed via HACS;
+Home Assistant custom integration for DPD parcel tracking. Distributed via the Marketplace;
 not part of HA core. **Silver** quality tier, minimum HA `2025.12.0`. No DTO layer.
 
 Three places hold the knowledge, and they do not overlap:
