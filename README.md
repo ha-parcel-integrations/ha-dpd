@@ -205,27 +205,26 @@ notification, which you can then ignore.
 ## Sensors
 
 The integration creates one device per DPD account, named
-**`DPD (<your-email>)`**. With multiple accounts each gets its own device
-named after its email. The entities below show the friendly-name pattern;
-their entity_ids carry the same account suffix:
+**`DPD account`**. With several accounts, rename the devices to tell them apart.
+Their entity IDs start with `dpd_account`. Entities created before 3.2.3 keep their old entity IDs.
 
 | Friendly name pattern | Description |
 |---|---|
-| `DPD (account) Incoming parcels` | Number of active incoming parcels |
-| `DPD (account) Parcel <barcode>` | Canonical status of a single incoming parcel |
-| `DPD (account) Next delivery` | Earliest expected delivery datetime |
-| `DPD (account) En route to ParcelShop` | Active incoming parcels still in transit to a DPD ParcelShop |
-| `DPD (account) Awaiting pickup` | Parcels that have arrived at a ParcelShop and are ready to collect |
-| `DPD (account) Delivered parcels` | Recently delivered incoming parcels (configurable window) |
-| `DPD (account) Outgoing parcels` | Number of active outgoing parcels |
-| `DPD (account) Outgoing delivered parcels` | Recently delivered outgoing parcels (same configurable window) |
-| `DPD (account) Deliveries` | Read-only calendar of expected deliveries, no extra API calls |
-| `DPD (account) Last update` | Diagnostic timestamp of the last successful poll — alert on this if the integration goes silently stale |
+| `DPD account Incoming parcels` | Number of active incoming parcels |
+| `DPD account Parcel <barcode>` | Canonical status of a single incoming parcel |
+| `DPD account Next delivery` | Earliest expected delivery datetime |
+| `DPD account En route to ParcelShop` | Active incoming parcels still in transit to a DPD ParcelShop |
+| `DPD account Awaiting pickup` | Parcels that have arrived at a ParcelShop and are ready to collect |
+| `DPD account Delivered parcels` | Recently delivered incoming parcels (configurable window) |
+| `DPD account Outgoing parcels` | Number of active outgoing parcels |
+| `DPD account Outgoing delivered parcels` | Recently delivered outgoing parcels (same configurable window) |
+| `DPD account Deliveries` | Read-only calendar of expected deliveries, no extra API calls |
+| `DPD account Last update` | Diagnostic timestamp of the last successful poll — alert on this if the integration goes silently stale |
 
-A **`DPD (account) Deliveries`** calendar entity is also created, showing
+A **`DPD account Deliveries`** calendar entity is also created, showing
 expected delivery dates for active parcels — read-only, no extra API calls.
 
-A **`DPD (account) Refresh`** button entity forces an immediate poll,
+A **`DPD account Refresh`** button entity forces an immediate poll,
 without waiting for the next scheduled interval.
 
 Every parcel exposed on a sensor attribute uses a carrier-agnostic shape:

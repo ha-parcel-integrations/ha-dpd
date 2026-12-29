@@ -7,10 +7,9 @@ Ready-to-paste Home Assistant snippets for the DPD integration.
 | [`automations/`](automations/) | YAML automation blueprints — copy into your `automations.yaml` or paste into the Automation editor's **raw editor** mode. |
 | [`dashboards/`](dashboards/) | Lovelace dashboard card snippets — paste into the YAML editor of any card. |
 
-The examples assume one DPD account. With multiple accounts your
-entity IDs carry the account in the slug
-(e.g. `sensor.dpd_account_example_com_incoming_parcels`); adjust the
-references accordingly.
+The examples assume one DPD account. Adjust the entity IDs to match yours
+(e.g. `sensor.dpd_account_incoming_parcels`); with multiple accounts, those
+of the second one end in `_2` unless you rename them.
 
 ## Events used in the examples
 
