@@ -1,6 +1,6 @@
 # Architecture
 
-How `ha-dpd` is built and why it is built that way. `CLAUDE.md` is the short
+How `ha-dpd` is built and why it is built that way. `AGENTS.md` is the short
 list of things not to get wrong; this file is the reasoning and the evidence
 trail behind it. API mechanics — endpoints, parameters, status vocabularies —
 live in the private `carrier-research/dpd/` and are never copied here.
