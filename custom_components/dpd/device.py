@@ -20,17 +20,12 @@ ATTRIBUTION = "Data provided by DPD"
 def build_device_info(entry: ConfigEntry) -> DeviceInfo:
     """Return a DeviceInfo dict shared by all sensors for this account.
 
-    Device name is ``"DPD (<email>)"`` so the auto-prefixed entity
-    friendly names read as ``"DPD (account@example.com) Incoming
-    parcels"``. Including the account in the device name disambiguates
-    users with multiple DPD accounts and matches mainstream HA style
-    for cloud-account integrations.
+    The account is left out of the name: every Home Assistant user can read
+    it in friendly names and entity ids, not just admins.
     """
-    email = entry.title or ""
-    device_name = f"DPD ({email})" if email else "DPD"
     return DeviceInfo(
         identifiers={(DOMAIN, entry.entry_id)},
-        name=device_name,
+        name="DPD account",
         manufacturer="DPD",
         entry_type=DeviceEntryType.SERVICE,
         configuration_url="https://www.dpdgroup.com",
