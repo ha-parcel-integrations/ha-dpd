@@ -567,10 +567,21 @@ async def test_coordinator_pl_falls_back_to_undetailed_parcel_on_detail_failure(
     assert [p["barcode"] for p in result["incoming_active"]] == ["A"]
 
 
-async def test_coordinator_pl_does_not_fetch_detail_for_delivered_parcels(hass):
+@pytest.mark.parametrize(
+    "status",
+    [
+        "DELIVERED",
+        "PICKED_UP",
+        "PICKED_UP_SUBSTITUTE_POINT",
+        "RETURNED_TO_SENDER",
+        "EXPIRED_PICKUP",
+        "EXPIRED_PICKUP_SUBSTITUTE_POINT",
+    ],
+)
+async def test_coordinator_pl_does_not_fetch_detail_for_finished_parcels(hass, status):
     pl_session = MagicMock()
     pl_session.async_get_parcels = AsyncMock(
-        return_value=[_pl_parcel("A", status="DELIVERED")]
+        return_value=[_pl_parcel("A", status=status)]
     )
     pl_session.async_get_parcel_detail = AsyncMock(return_value={})
     coordinator = DpdCoordinator(hass, None, _mock_entry(), pl_session=pl_session)

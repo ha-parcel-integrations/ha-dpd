@@ -18,24 +18,48 @@ _BAD_TIMESTAMPS: set[str] = set()
 _ISSUE_URL = "https://github.com/ha-parcel-integrations/ha-dpd/issues/new?template=unrecognised_status.yml"
 _STATUS_MAP = {
     "READY_TO_SEND": ParcelStatus.REGISTERED,
+    # The sender's own locker booking, not a parcel waiting for the receiver.
+    "HARD_RESERVED": ParcelStatus.REGISTERED,
+    "COMPARTMENT_RESERVED": ParcelStatus.REGISTERED,
+    "COMPARTMENT_RESERVATION_EXPIRED": ParcelStatus.REGISTERED,
     "RECEIVED_FROM_SENDER": ParcelStatus.IN_TRANSIT,
+    "RECEIVED_FROM_SENDER_TO_CONFIRM": ParcelStatus.IN_TRANSIT,
     "SENT": ParcelStatus.IN_TRANSIT,
     "IN_TRANSPORT": ParcelStatus.IN_TRANSIT,
     "RECEIVED_IN_DEPOT": ParcelStatus.IN_TRANSIT,
     "REDIRECTED": ParcelStatus.IN_TRANSIT,
+    "REDIRECT_PENDING": ParcelStatus.IN_TRANSIT,
     "RESCHEDULED": ParcelStatus.IN_TRANSIT,
+    "HANDED_OVER_TO_PUDO": ParcelStatus.IN_TRANSIT,
+    "HANDED_OVER_TO_SP": ParcelStatus.IN_TRANSIT,
     "HANDED_OVER_FOR_DELIVERY": ParcelStatus.OUT_FOR_DELIVERY,
     "HANDED_OVER_FOR_DELIVERY_SP": ParcelStatus.OUT_FOR_DELIVERY,
+    "HANDED_OVER_FOR_DELIVERY_PUDO": ParcelStatus.OUT_FOR_DELIVERY,
     "READY_TO_PICK_UP": ParcelStatus.AT_PICKUP_POINT,
     "READY_TO_PICK_UP_SP": ParcelStatus.AT_PICKUP_POINT,
+    "READY_TO_PICK_UP_PUDO": ParcelStatus.AT_PICKUP_POINT,
+    "READY_TO_PICK_UP_SUBSTITUTE_POINT": ParcelStatus.AT_PICKUP_POINT,
+    "READY_TO_PICK_UP_SUBSTITUTE_POINT_COURIER": ParcelStatus.AT_PICKUP_POINT,
     "SELF_PICKUP": ParcelStatus.AT_PICKUP_POINT,
-    "HARD_RESERVED": ParcelStatus.AT_PICKUP_POINT,
     "DELIVERED": ParcelStatus.DELIVERED,
     "PICKED_UP": ParcelStatus.DELIVERED,
+    "PICKED_UP_TO_CONFIRM": ParcelStatus.DELIVERED,
+    "PICKED_UP_SUBSTITUTE_POINT": ParcelStatus.DELIVERED,
+    "PICKED_UP_SUBSTITUTE_POINT_TO_CONFIRM": ParcelStatus.DELIVERED,
     "RETURNED_TO_SENDER": ParcelStatus.RETURNING,
+    "RETURNED_TO_SENDER_SUBSTITUTE_POINT": ParcelStatus.RETURNING,
     "EXPIRED_PICKUP": ParcelStatus.RETURNING,
+    "EXPIRED_PICKUP_SUBSTITUTE_POINT": ParcelStatus.RETURNING,
     "UNSUCCESSFUL_DELIVERY": ParcelStatus.PROBLEM,
+    "HAND_OVER_TO_PICKUP_FAILURE_PUDO": ParcelStatus.PROBLEM,
+    "HAND_OVER_TO_PICKUP_FAILURE_SP": ParcelStatus.PROBLEM,
 }
+
+TERMINAL_STATUSES = frozenset(
+    raw
+    for raw, status in _STATUS_MAP.items()
+    if status in (ParcelStatus.DELIVERED, ParcelStatus.RETURNING)
+)
 
 
 def map_parcel_status_pl(raw: str | None) -> ParcelStatus:

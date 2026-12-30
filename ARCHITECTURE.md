@@ -278,7 +278,11 @@ list.
 `carrier-research/dpd/dpd-pl.md` still carries `blocker: capture`: the status
 vocabulary and payload shapes are sourced from an independent OSS
 implementation, not this suite's own consented list/detail poll. Treat them as
-provisional until that capture happens.
+provisional until that capture happens. The pickup-point, substitute-point and
+locker statuses are mapped from their names in DPD's own app and have not been
+seen on a parcel. `HARD_RESERVED` and `COMPARTMENT_*` are the sender's locker
+booking, so they are `registered` and never count as a pickup;
+`REDIRECTED_PACKAGE_INVALID` is left unmapped on purpose, its meaning is unclear.
 
 ### Austria: a separate portal transport, and the only derived status scale
 

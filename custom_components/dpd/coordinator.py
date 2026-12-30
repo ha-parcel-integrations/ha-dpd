@@ -39,7 +39,7 @@ from .countries.at import normalize_parcel_at
 from .countries.at.session import DpdAtSession
 from .countries.de import async_get_all_parcels_de
 from .countries.de.session import DpdDeSession
-from .countries.pl import normalize_parcel_pl
+from .countries.pl import TERMINAL_STATUSES, normalize_parcel_pl
 from .countries.pl.session import DpdPlSession
 from .countries.uk import build_history_uk, normalize_parcel_uk
 from .countries.uk.session import DpdUkSession
@@ -600,13 +600,7 @@ class DpdCoordinator(DataUpdateCoordinator[dict[str, list[dict]]]):
             active = [
                 p
                 for p in parcels
-                if ((p.get("main_status") or {}).get("status"))
-                not in {
-                    "DELIVERED",
-                    "PICKED_UP",
-                    "RETURNED_TO_SENDER",
-                    "EXPIRED_PICKUP",
-                }
+                if ((p.get("main_status") or {}).get("status")) not in TERMINAL_STATUSES
             ]
             semaphore = asyncio.Semaphore(3)
 

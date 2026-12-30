@@ -86,6 +86,39 @@ def test_status_map_covers_the_parcel_locker_variants():
     assert map_parcel_status_pl("READY_TO_PICK_UP_SP") is ParcelStatus.AT_PICKUP_POINT
 
 
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("HARD_RESERVED", ParcelStatus.REGISTERED),
+        ("COMPARTMENT_RESERVED", ParcelStatus.REGISTERED),
+        ("COMPARTMENT_RESERVATION_EXPIRED", ParcelStatus.REGISTERED),
+        ("RECEIVED_FROM_SENDER_TO_CONFIRM", ParcelStatus.IN_TRANSIT),
+        ("REDIRECT_PENDING", ParcelStatus.IN_TRANSIT),
+        ("HANDED_OVER_TO_PUDO", ParcelStatus.IN_TRANSIT),
+        ("HANDED_OVER_TO_SP", ParcelStatus.IN_TRANSIT),
+        ("HANDED_OVER_FOR_DELIVERY_PUDO", ParcelStatus.OUT_FOR_DELIVERY),
+        ("READY_TO_PICK_UP_PUDO", ParcelStatus.AT_PICKUP_POINT),
+        ("READY_TO_PICK_UP_SUBSTITUTE_POINT", ParcelStatus.AT_PICKUP_POINT),
+        ("READY_TO_PICK_UP_SUBSTITUTE_POINT_COURIER", ParcelStatus.AT_PICKUP_POINT),
+        ("PICKED_UP_TO_CONFIRM", ParcelStatus.DELIVERED),
+        ("PICKED_UP_SUBSTITUTE_POINT", ParcelStatus.DELIVERED),
+        ("PICKED_UP_SUBSTITUTE_POINT_TO_CONFIRM", ParcelStatus.DELIVERED),
+        ("RETURNED_TO_SENDER_SUBSTITUTE_POINT", ParcelStatus.RETURNING),
+        ("EXPIRED_PICKUP_SUBSTITUTE_POINT", ParcelStatus.RETURNING),
+        ("HAND_OVER_TO_PICKUP_FAILURE_PUDO", ParcelStatus.PROBLEM),
+        ("HAND_OVER_TO_PICKUP_FAILURE_SP", ParcelStatus.PROBLEM),
+    ],
+)
+def test_status_map_covers_the_pickup_point_and_locker_statuses(raw, expected):
+    assert map_parcel_status_pl(raw) is expected
+
+
+def test_a_sender_locker_booking_is_not_a_pickup():
+    raw = _parcel("IN_TRANSPORT")
+    raw["statuses"] = [{"status": "HARD_RESERVED", "date": "2026-09-08T10:00:00Z"}]
+    assert normalize_parcel_pl(raw)["pickup"] is False
+
+
 def test_status_map_covers_terminal_and_unknown_values():
     assert map_parcel_status_pl("PICKED_UP") is ParcelStatus.DELIVERED
     assert map_parcel_status_pl("RETURNED_TO_SENDER") is ParcelStatus.RETURNING
