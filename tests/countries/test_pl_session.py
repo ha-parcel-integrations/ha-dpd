@@ -195,8 +195,23 @@ async def test_get_parcels_filters_out_non_dict_entries_and_ignores_missing_key(
     assert result == [{"waybill": "A"}]
 
 
-async def test_get_parcels_returns_empty_list_when_packages_key_missing():
-    session = _mock_session(request=[_mock_response(200, {})])
+@pytest.mark.parametrize("body", [{"total": 1, "parcels": []}, {"packages": {}}])
+async def test_get_parcels_refuses_an_unexpected_answer(body, caplog):
+    session = _mock_session(request=[_mock_response(200, body)] * 2)
+    pl = DpdPlSession(session, refresh_token="rt-1")
+    pl._access_token = "valid"
+    pl._expires_at = datetime.now(UTC) + timedelta(minutes=5)
+
+    for _ in range(2):
+        with pytest.raises(DpdApiError):
+            await pl.async_get_parcels()
+
+    assert caplog.text.count("unexpected parcel list") == 1
+
+
+@pytest.mark.parametrize("body", [{}, {"packages": None}])
+async def test_get_parcels_returns_empty_list_for_an_empty_answer(body):
+    session = _mock_session(request=[_mock_response(200, body)])
     pl = DpdPlSession(session, refresh_token="rt-1")
     pl._access_token = "valid"
     pl._expires_at = datetime.now(UTC) + timedelta(minutes=5)
@@ -217,3 +232,45 @@ async def test_get_parcel_detail_returns_body_for_authenticated_request():
     result = await pl.async_get_parcel_detail("A")
 
     assert result == {"waybill": "A", "extra": True}
+
+
+async def test_register_raises_api_error_on_server_failure():
+    pl = DpdPlSession(_mock_session(post=[_mock_response(500, {})]))
+
+    with pytest.raises(DpdApiError):
+        await pl.async_register("600000000", "123456")
+
+
+@pytest.mark.parametrize(
+    ("status", "body", "error"),
+    [(503, {}, DpdApiError), (200, {}, DpdAuthError)],
+)
+async def test_refresh_without_a_usable_token_raises(status, body, error):
+    session = _mock_session(post=[_mock_response(status, body)])
+    pl = DpdPlSession(session, refresh_token="rt-1")
+
+    with pytest.raises(error):
+        await pl.async_login()
+
+
+async def test_refresh_survives_an_unreadable_token_lifetime():
+    session = _mock_session(
+        post=[_mock_response(200, {"access_token": "at-1", "expires_in": "soon"})]
+    )
+    pl = DpdPlSession(session, refresh_token="rt-1")
+
+    await pl.async_login()
+
+    assert pl._expires_at > datetime.now(UTC)
+
+
+@pytest.mark.parametrize("response", [(500, {}), (200, ["A"])])
+async def test_authorized_request_raises_api_error_on_an_unusable_answer(response):
+    pl = DpdPlSession(
+        _mock_session(request=[_mock_response(*response)]), refresh_token="rt-1"
+    )
+    pl._access_token = "valid"
+    pl._expires_at = datetime.now(UTC) + timedelta(minutes=5)
+
+    with pytest.raises(DpdApiError):
+        await pl.async_get_parcels()

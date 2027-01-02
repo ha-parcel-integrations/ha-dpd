@@ -19,6 +19,7 @@ from ...const import (
     DpdApiError,
     DpdAuthError,
 )
+from . import _ISSUE_URL
 
 _TOKEN_URL = f"{DPD_PL_SSO_URL}/auth/realms/DPD/protocol/openid-connect/token"
 _MOBILE_HEADERS = {"X-Mobile-Platform": "android", "X-Mobile-Version": "2.10.2"}
@@ -41,6 +42,7 @@ class DpdPlSession:
         self._access_token: str | None = None
         self._expires_at: datetime | None = None
         self._refresh_lock = asyncio.Lock()
+        self._shape_warned = False
 
     async def async_send_sms(self, phone: str) -> None:
         """Ask DPD Polska to send exactly one code to ``phone``."""
@@ -160,18 +162,31 @@ class DpdPlSession:
         raise DpdAuthError("DPD Poland authentication failed")
 
     async def async_get_parcels(self) -> list[dict[str, Any]]:
-        """Return the authenticated receiver inbox."""
+        """Return the authenticated receiver inbox.
+
+        An answer that holds something else than the parcels is an error:
+        reading it as an empty inbox would make every parcel vanish silently.
+        """
         body = await self._async_authorized(
             "POST",
             f"{DPD_PL_API_URL}/mdupackageservices/api/v1/packages?userContext=RECEIVER",
             json={"alias": None, "sent": None},
         )
         packages = body.get("packages")
-        return (
-            [item for item in packages if isinstance(item, dict)]
-            if isinstance(packages, list)
-            else []
-        )
+        if packages is None and ("packages" in body or not body):
+            return []
+        if not isinstance(packages, list):
+            if not self._shape_warned:
+                self._shape_warned = True
+                _LOGGER.warning(
+                    "DPD Poland returned an unexpected parcel list — report it "
+                    "at %s (keys=%s, packages=%s)",
+                    _ISSUE_URL,
+                    sorted(body),
+                    type(packages).__name__,
+                )
+            raise DpdApiError(200)
+        return [item for item in packages if isinstance(item, dict)]
 
     async def async_get_parcel_detail(self, waybill: str) -> dict[str, Any]:
         """Return the detail record for one receiver parcel."""
