@@ -91,10 +91,11 @@ async def test_user_flow_invalid_auth(hass):
 
 
 @pytest.mark.asyncio
-async def test_user_flow_cannot_connect(hass):
+@pytest.mark.parametrize("error", [aiohttp.ClientError("boom"), TimeoutError()])
+async def test_user_flow_cannot_connect(hass, error):
     with patch(
         "custom_components.dpd.config_flow.DpdApiClient.async_login",
-        new=AsyncMock(side_effect=aiohttp.ClientError("boom")),
+        new=AsyncMock(side_effect=error),
     ):
         result = await hass.config_entries.flow.async_init(
             DOMAIN, context={"source": SOURCE_USER}

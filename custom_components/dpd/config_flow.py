@@ -243,8 +243,13 @@ class DpdConfigFlow(ConfigFlow, domain=DOMAIN):
 
     async def _validate_at_credentials(self, email: str, password: str) -> None:
         """Validate credentials against the live mydpd.at portal login."""
-        session = async_get_clientsession(self.hass)
-        await DpdAtSession(session, email, password).async_login()
+        session = async_create_clientsession(
+            self.hass, auto_cleanup=False, cookie_jar=aiohttp.CookieJar()
+        )
+        try:
+            await DpdAtSession(session, email, password).async_login()
+        finally:
+            session.detach()
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
@@ -297,7 +302,7 @@ class DpdConfigFlow(ConfigFlow, domain=DOMAIN):
                 errors["base"] = "invalid_auth"
             except DpdCaptchaError:
                 errors["base"] = "captcha"
-            except (DpdApiError, aiohttp.ClientError):
+            except (DpdApiError, aiohttp.ClientError, TimeoutError):
                 errors["base"] = "cannot_connect"
             else:
                 await self.async_set_unique_id(
@@ -334,7 +339,7 @@ class DpdConfigFlow(ConfigFlow, domain=DOMAIN):
                     ).async_send_sms(phone)
                 except DpdAuthError:
                     errors[CONF_PHONE] = "invalid_phone"
-                except (DpdApiError, aiohttp.ClientError):
+                except (DpdApiError, aiohttp.ClientError, TimeoutError):
                     errors["base"] = "cannot_connect"
                 else:
                     self._phone = phone
@@ -354,7 +359,7 @@ class DpdConfigFlow(ConfigFlow, domain=DOMAIN):
                 await pl.async_register(self._phone, user_input[CONF_SMS_CODE])
             except DpdAuthError:
                 errors[CONF_SMS_CODE] = "invalid_sms_code"
-            except (DpdApiError, aiohttp.ClientError):
+            except (DpdApiError, aiohttp.ClientError, TimeoutError):
                 errors["base"] = "cannot_connect"
             else:
                 await self.async_set_unique_id(f"PL:{self._phone}")
@@ -405,7 +410,7 @@ class DpdConfigFlow(ConfigFlow, domain=DOMAIN):
                 errors["base"] = "not_a_consumer"
             except DpdAuthError:
                 errors["base"] = "invalid_auth"
-            except (DpdApiError, aiohttp.ClientError):
+            except (DpdApiError, aiohttp.ClientError, TimeoutError):
                 errors["base"] = "cannot_connect"
             else:
                 await self.async_set_unique_id(f"UK:{consumer_id}")
@@ -510,7 +515,7 @@ class DpdConfigFlow(ConfigFlow, domain=DOMAIN):
                 errors["base"] = "invalid_auth"
             except DpdCaptchaError:
                 errors["base"] = "captcha"
-            except (DpdApiError, aiohttp.ClientError):
+            except (DpdApiError, aiohttp.ClientError, TimeoutError):
                 errors["base"] = "cannot_connect"
             else:
                 # Guard against re-authenticating with a *different* DPD

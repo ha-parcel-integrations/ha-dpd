@@ -116,8 +116,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: DpdConfigEntry) -> bool:
             )
             await pl_session.async_login()
         elif country == COUNTRY_AT.upper():
+            # The portal keeps its own login cookies, so a second account must
+            # not share them.
             at_session = DpdAtSession(
-                session,
+                async_create_clientsession(hass, cookie_jar=aiohttp.CookieJar()),
                 entry.data[CONF_EMAIL],
                 entry.data[CONF_PASSWORD],
             )
@@ -174,7 +176,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: DpdConfigEntry) -> bool:
             if exc.status_code != 200
             else "DPD authentication service sent an unexpected response"
         ) from exc
-    except aiohttp.ClientError as exc:
+    except (aiohttp.ClientError, TimeoutError) as exc:
         raise ConfigEntryNotReady("Unable to connect to DPD") from exc
 
     coordinator = DpdCoordinator(

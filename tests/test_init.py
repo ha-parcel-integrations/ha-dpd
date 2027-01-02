@@ -85,11 +85,12 @@ async def test_setup_entry_auth_failure_triggers_reauth(hass):
 
 
 @pytest.mark.asyncio
-async def test_setup_entry_retries_on_connection_error(hass):
+@pytest.mark.parametrize("error", [aiohttp.ClientError("boom"), TimeoutError()])
+async def test_setup_entry_retries_on_connection_error(hass, error):
     entry = _add_entry(hass)
     with patch(
         "custom_components.dpd.DpdApiClient.async_login",
-        new=AsyncMock(side_effect=aiohttp.ClientError("boom")),
+        new=AsyncMock(side_effect=error),
     ):
         assert not await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
@@ -553,3 +554,32 @@ async def test_setup_entry_de_during_the_backoff_retries_without_a_login(hass):
 
     request.assert_not_called()
     assert entry.state is ConfigEntryState.SETUP_RETRY
+
+
+async def test_austrian_login_cookies_stay_with_their_own_account(hass):
+    sessions = []
+
+    async def _login(self):
+        sessions.append(self._session)
+
+    with (
+        patch("custom_components.dpd.DpdAtSession.async_login", new=_login),
+        patch(
+            "custom_components.dpd.DpdAtSession.async_get_parcels",
+            new=AsyncMock(return_value={}),
+        ),
+    ):
+        for email in ("one@example.test", "two@example.test"):
+            entry = MockConfigEntry(
+                domain=DOMAIN,
+                unique_id=f"AT:{email}",
+                data={"email": email, "password": "secret", "country": "AT"},
+            )
+            entry.add_to_hass(hass)
+            if entry.state is ConfigEntryState.NOT_LOADED:
+                await hass.config_entries.async_setup(entry.entry_id)
+            await hass.async_block_till_done()
+
+    jars = {id(session.cookie_jar) for session in sessions}
+    assert len(jars) == 2
+    assert id(async_get_clientsession(hass).cookie_jar) not in jars
