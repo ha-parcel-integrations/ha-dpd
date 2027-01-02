@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from datetime import datetime
 import logging
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from ...const import ParcelStatus
+from ...const import HISTORY_MAX_EVENTS, ParcelStatus
 from ..contract import is_pickup, planned_for_status, planned_window
 from .extra_fields import FIELDS
 
@@ -56,24 +57,66 @@ _STATUS_MAP = {
     "HAND_OVER_TO_PICKUP_FAILURE_SP": ParcelStatus.PROBLEM,
 }
 
-TERMINAL_STATUSES = frozenset(
+# A tuple: an unexpected, unhashable status must not raise on the lookup.
+_FINISHED_CODES = tuple(
     raw
     for raw, status in _STATUS_MAP.items()
     if status in (ParcelStatus.DELIVERED, ParcelStatus.RETURNING)
 )
 
 
-def map_parcel_status_pl(raw: str | None) -> ParcelStatus:
-    """Map Poland's observed status vocabulary to the parcel contract."""
-    status = _STATUS_MAP.get(raw or "", ParcelStatus.UNKNOWN)
-    if status is ParcelStatus.UNKNOWN and raw not in _UNKNOWN:
-        _UNKNOWN.add(raw or "<missing>")
+def _map_status(raw: Any) -> ParcelStatus | None:
+    """Look one status up, reporting a value we do not know once."""
+    code = raw if isinstance(raw, str) and raw else "<missing>"
+    status = _STATUS_MAP.get(code)
+    if status is None and code not in _UNKNOWN:
+        _UNKNOWN.add(code)
         _LOGGER.warning(
             "Unrecognised DPD Poland status — report it at %s (status=%r)",
             _ISSUE_URL,
-            raw,
+            code,
         )
     return status
+
+
+def map_parcel_status_pl(
+    raw: Any, history: Iterable[dict[str, Any]] = ()
+) -> ParcelStatus:
+    """Map the current status, else the newest dated event that does map.
+
+    ``history`` runs oldest to newest. An event without a time says nothing
+    about what came last, so it is not used.
+    """
+    if (status := _map_status(raw)) is not None:
+        return status
+    return next(
+        (
+            entry["status"]
+            for entry in reversed(list(history))
+            if entry["status"] is not None and entry["timestamp"]
+        ),
+        ParcelStatus.UNKNOWN,
+    )
+
+
+def is_finished(parcel: dict[str, Any]) -> bool:
+    """Whether the parcel's own status says its journey is over."""
+    main_status = parcel.get("main_status")
+    return (
+        isinstance(main_status, dict) and main_status.get("status") in _FINISHED_CODES
+    )
+
+
+def merge_detail(parcel: dict[str, Any], detail: dict[str, Any]) -> dict[str, Any]:
+    """Lay the detail answer over the list entry, never emptying a field."""
+    merged = dict(parcel)
+    for key, value in detail.items():
+        known = merged.get(key)
+        if isinstance(known, dict) and isinstance(value, dict):
+            merged[key] = merge_detail(known, value)
+        elif value not in (None, [], {}) or key not in merged:
+            merged[key] = value
+    return merged
 
 
 def _timestamp(value: Any) -> str | None:
@@ -141,6 +184,44 @@ def _sender(sender: Any) -> str | None:
     return None
 
 
+def _build_history(statuses: list[Any]) -> list[dict[str, Any]]:
+    """Every event, oldest to newest; those without a time come first."""
+    history = [
+        {
+            "timestamp": _timestamp(_status_timestamp(item)),
+            "status": _map_status(item.get("status")),
+            "raw_status": item.get("status"),
+        }
+        for item in statuses
+        if isinstance(item, dict)
+    ]
+    dated = [entry for entry in history if entry["timestamp"]]
+    dated.sort(key=lambda entry: datetime.fromisoformat(str(entry["timestamp"])))
+    return [entry for entry in history if not entry["timestamp"]] + dated
+
+
+def _delivered_at(
+    delivery: dict[str, Any],
+    main_status: dict[str, Any],
+    history: list[dict[str, Any]],
+) -> str | None:
+    """DPD's own delivery time, else the time of the delivered status."""
+    if explicit := _timestamp(delivery.get("delivered_datetime")):
+        return explicit
+    if _map_status(main_status.get("status")) is ParcelStatus.DELIVERED and (
+        current := _timestamp(_status_timestamp(main_status))
+    ):
+        return current
+    return next(
+        (
+            entry["timestamp"]
+            for entry in reversed(history)
+            if entry["status"] is ParcelStatus.DELIVERED and entry["timestamp"]
+        ),
+        None,
+    )
+
+
 def normalize_parcel_pl(
     parcel: dict[str, Any], *, include_history: bool = False
 ) -> dict[str, Any]:
@@ -148,9 +229,9 @@ def normalize_parcel_pl(
     main_status = parcel.get("main_status")
     if main_status is not None and not isinstance(main_status, dict):
         _warn_unexpected_shape("main_status", main_status)
-    raw_status = (
-        (main_status or {}).get("status") if isinstance(main_status, dict) else None
-    )
+    if not isinstance(main_status, dict):
+        main_status = {}
+    raw_status = main_status.get("status")
     delivery = parcel.get("delivery") or {}
     if delivery and not isinstance(delivery, dict):
         _warn_unexpected_shape("delivery", delivery)
@@ -159,20 +240,8 @@ def normalize_parcel_pl(
     if statuses is not None and not isinstance(statuses, list):
         _warn_unexpected_shape("statuses", statuses)
         statuses = []
-    history = (
-        [
-            {
-                "timestamp": _timestamp(_status_timestamp(item)),
-                "status": map_parcel_status_pl(item.get("status")),
-                "raw_status": item.get("status"),
-            }
-            for item in statuses or []
-            if isinstance(item, dict)
-        ]
-        if include_history
-        else None
-    )
-    status = map_parcel_status_pl(raw_status)
+    history = _build_history(statuses or [])
+    status = map_parcel_status_pl(raw_status, history)
     delivered = status is ParcelStatus.DELIVERED
     planned_from, planned_to = planned_for_status(
         status,
@@ -186,11 +255,7 @@ def normalize_parcel_pl(
     pickup = is_pickup(
         None,
         status,
-        (
-            _STATUS_MAP.get(item.get("status") or "")
-            for item in statuses or []
-            if isinstance(item, dict)
-        ),
+        (entry["status"] for entry in history),
     )
     return {
         "carrier": "DPD Polska",
@@ -202,7 +267,7 @@ def normalize_parcel_pl(
         "raw_status": raw_status,
         "delivered": delivered,
         "delivered_at": (
-            _timestamp(delivery.get("delivered_datetime")) if delivered else None
+            _delivered_at(delivery, main_status, history) if delivered else None
         ),
         "planned_from": planned_from,
         "planned_to": planned_to,
@@ -211,7 +276,7 @@ def normalize_parcel_pl(
         "url": None,
         "weight": None,
         "dimensions": None,
-        "history": history,
+        "history": history[-HISTORY_MAX_EVENTS:] if include_history else None,
         "raw": _public_raw(parcel),
         "extra": FIELDS.build_extra(parcel),
     }

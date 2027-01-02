@@ -526,7 +526,7 @@ async def test_coordinator_pl_splits_active_and_delivered(hass):
     )
     pl_session.async_get_parcel_detail = AsyncMock(return_value={})
     coordinator = DpdCoordinator(
-        hass, None, _mock_entry("days", 30), pl_session=pl_session
+        hass, None, _mock_entry("parcels", 10), pl_session=pl_session
     )
 
     result = await coordinator._async_update_data()

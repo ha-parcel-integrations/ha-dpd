@@ -42,7 +42,7 @@ from .countries.de import async_get_all_parcels_de
 from .countries.de.session import DpdDeSession
 from .countries.general import is_parcel_shop, public_raw
 from .countries.general.extra_fields import FIELDS as GENERAL_FIELDS
-from .countries.pl import TERMINAL_STATUSES, normalize_parcel_pl
+from .countries.pl import is_finished, merge_detail, normalize_parcel_pl
 from .countries.pl.extra_fields import FIELDS as PL_FIELDS
 from .countries.pl.session import DpdPlSession
 from .countries.uk import build_history_uk, normalize_parcel_uk
@@ -642,11 +642,7 @@ class DpdCoordinator(DataUpdateCoordinator[dict[str, list[dict]]]):
             parcels = await pl_session.async_get_parcels()
             for parcel in parcels:
                 PL_FIELDS.warn_unknown_fields(parcel)
-            active = [
-                p
-                for p in parcels
-                if ((p.get("main_status") or {}).get("status")) not in TERMINAL_STATUSES
-            ]
+            active = [p for p in parcels if not is_finished(p)]
             semaphore = asyncio.Semaphore(3)
 
             async def detail(parcel: dict) -> dict:
@@ -659,7 +655,7 @@ class DpdCoordinator(DataUpdateCoordinator[dict[str, list[dict]]]):
                             str(waybill)
                         )
                         PL_FIELDS.warn_unknown_fields(detail_payload)
-                        return {**parcel, **detail_payload}
+                        return merge_detail(parcel, detail_payload)
                 except (DpdApiError, aiohttp.ClientError, TimeoutError, ValueError):
                     return parcel
 

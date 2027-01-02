@@ -4,7 +4,7 @@
 
 | Field | Type | In `extra` as | Used by the integration for | Why |
 |---|---|---|---|---|
-| `waybill` | not confirmed | no | `barcode`, `url` | Already in `barcode` |
+| `waybill` | not confirmed | no | `barcode` | Already in `barcode` |
 | `planned_delivery_date` | not confirmed | no | `planned_from`, `planned_to` | Already in `planned_from` |
 | `is_manageable` | not confirmed | no | – | No known use outside the carrier |
 
@@ -36,8 +36,8 @@ A list of objects: every status.
 
 | Field | Type | In `extra` as | Used by the integration for | Why |
 |---|---|---|---|---|
-| `statuses[].date` | not confirmed | no | `history` | Already in `history` |
-| `statuses[].status` | not confirmed | no | `history` | Already in `history` |
+| `statuses[].date` | not confirmed | no | `history`, `delivered_at` | Already in `history` |
+| `statuses[].status` | not confirmed | no | `history`, `status`, `pickup` | Already in `history` |
 
 ## `sender`
 
