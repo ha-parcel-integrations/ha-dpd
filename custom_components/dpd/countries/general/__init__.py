@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-from datetime import UTC, datetime, timezone
+from datetime import UTC, datetime, tzinfo
 import logging
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -86,16 +86,22 @@ __all__ = [
     "filter_active_shipments",
     "filter_delivered_shipments",
     "fmp_hashcode",
+    "has_known_description",
     "is_parcel_shop",
     "log_unknown_descriptions",
     "map_event_status",
     "map_parcel_status",
+    "newest_mapped_event",
     "normalize_parcel",
+    "positive_number",
     "public_raw",
+    "reached_pickup_point",
     "shipment_delivery_dt",
     "shipment_from_detail",
     "shipment_planned_dt",
     "shipment_planned_window",
+    "shipment_zone",
+    "split_inbox",
 ]
 
 
@@ -440,20 +446,23 @@ def _augment_dimensions(dims: dict | None) -> dict | None:
     """Return a copy of ``dims`` with a ``text`` field added (``L x W x H cm``).
 
     Suite-wide format: integer values, lowercase ``x`` separator, length
-    first per the L x W x H shipping convention. ``text`` is ``None`` when
-    any of the three required fields is missing so callers can still rely
-    on the key being present.
+    first per the L x W x H shipping convention. ``None`` unless all three
+    sides are known.
     """
-    if not dims:
+    if not isinstance(dims, dict):
         return None
-    length = dims.get("length")
-    width = dims.get("width")
-    height = dims.get("height")
-    if length is None or width is None or height is None:
-        text: str | None = None
-    else:
-        text = f"{round(length)} x {round(width)} x {round(height)} cm"
-    return {**dims, "text": text}
+    sides = [positive_number(dims.get(key)) for key in ("length", "width", "height")]
+    if None in sides:
+        return None
+    text = " x ".join(str(round(side)) for side in sides if side is not None)
+    return {**dims, "text": f"{text} cm"}
+
+
+def positive_number(value: Any) -> float | None:
+    """Return a measurement, or ``None`` when DPD sends nothing usable or zero."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or value <= 0:
+        return None
+    return float(value)
 
 
 # DPD status.description → canonical ParcelStatus. Every value in
@@ -546,22 +555,76 @@ _NEW_ISSUE_URL = (
 # polls do not flood the log with the same "new status" message.
 _unknown_descriptions_logged: set[str] = set()
 _unknown_event_types_logged: set[str] = set()
+_inbox_problems_logged: set[str] = set()
+_INBOX_KEYS = ("incomingShipments", "sendingShipments")
 
 
 def _description(shipment: dict) -> str | None:
     return (shipment.get("status") or {}).get("description")
 
 
-def map_parcel_status(parcel: dict) -> ParcelStatus:
+def split_inbox(payload: Any) -> tuple[list[dict], list[dict]]:
+    """Return the ``(incoming, outgoing)`` shipments of a parcels answer.
+
+    An answer without either list is an error: read as an empty inbox, it
+    would make every parcel vanish silently. One absent list is only reported.
+    """
+    lists: list[list[dict]] = []
+    known = payload if isinstance(payload, dict) else {}
+    unusable = not any(key in known for key in _INBOX_KEYS)
+    for key in _INBOX_KEYS:
+        value = known.get(key)
+        odd = key not in known or not isinstance(value, (list, type(None)))
+        if odd and key not in _inbox_problems_logged:
+            _inbox_problems_logged.add(key)
+            _LOGGER.warning(
+                "DPD returned an unexpected parcel list — report it at %s "
+                "(keys=%s, %s=%s)",
+                _NEW_ISSUE_URL,
+                sorted(known),
+                key,
+                type(value).__name__,
+            )
+        if value is not None and not isinstance(value, list):
+            unusable = True
+            value = None
+        lists.append([item for item in value or [] if isinstance(item, dict)])
+    if unusable:
+        raise DpdApiError(200)
+    return lists[0], lists[1]
+
+
+def map_parcel_status(
+    parcel: dict, event_status: ParcelStatus | None = None
+) -> ParcelStatus:
     """Map a raw DPD parcel to a canonical :class:`ParcelStatus`.
 
     Reads ``status.description`` and looks it up in ``_DESCRIPTION_MAP``;
-    unknown values (or a missing status field) fall back to
-    ``ParcelStatus.UNKNOWN``. New raw values are surfaced separately via
+    unknown values (or a missing status field) fall back to ``event_status``,
+    the newest event that maps, then to ``ParcelStatus.UNKNOWN``. New raw values are surfaced separately via
     :func:`log_unknown_descriptions` so the map can be extended.
     """
     description = _description(parcel)
-    return _DESCRIPTION_MAP.get(description or "", ParcelStatus.UNKNOWN)
+    return _DESCRIPTION_MAP.get(description or "", event_status or ParcelStatus.UNKNOWN)
+
+
+def has_known_description(parcel: dict) -> bool:
+    """Whether the parcel's own status maps, so its events need not decide."""
+    return _description(parcel) in _DESCRIPTION_MAP
+
+
+def newest_mapped_event(history: list[dict]) -> dict | None:
+    """Return the last entry of an ordered ``history`` that has a status."""
+    return next((e for e in reversed(history) if e["status"] is not None), None)
+
+
+def reached_pickup_point(events: list[dict] | None) -> bool:
+    """Whether any event says the parcel was ready at a pickup point."""
+    return any(
+        _EVENT_TYPE_MAP.get(event.get("eventType") or "")
+        is ParcelStatus.AT_PICKUP_POINT
+        for event in events or []
+    )
 
 
 def log_unknown_descriptions(shipments: list[dict]) -> None:
@@ -619,11 +682,11 @@ def map_event_status(
     return None
 
 
-def _parse_iso(value: str | None) -> datetime | None:
+def _parse_iso(value: str | None, zone: tzinfo) -> datetime | None:
     """Parse an ISO 8601 string to a datetime, or ``None`` on failure.
 
-    DPD event timestamps are naive (no offset); a naive value is treated as
-    UTC so a list always sorts without crashing on a mixed set.
+    DPD event timestamps are naive (no offset); a naive value gets ``zone`` so
+    a list always sorts without crashing on a mixed set.
     """
     if not value:
         return None
@@ -632,17 +695,33 @@ def _parse_iso(value: str | None) -> datetime | None:
     except ValueError:
         return None
     if dt.tzinfo is None:
-        dt = dt.replace(tzinfo=UTC)
+        dt = dt.replace(tzinfo=zone)
     return dt
 
 
+def shipment_zone(shipment: dict) -> tzinfo:
+    """Return the parcel's own time zone, or UTC when DPD names none."""
+    tz_id = (shipment.get("status") or {}).get("eventDateAndTimeZoneId")
+    if not tz_id:
+        return UTC
+    try:
+        # suite: allow zoneinfo (loaded off the event loop by the coordinator before parsing)
+        return ZoneInfo(tz_id)
+    except Exception:  # noqa: BLE001 - bad tz string from API
+        return UTC
+
+
 def build_history(
-    events: list[dict] | None, *, max_events: int = HISTORY_MAX_EVENTS
+    events: list[dict] | None,
+    *,
+    max_events: int = HISTORY_MAX_EVENTS,
+    zone: tzinfo = UTC,
 ) -> list[dict]:
     """Build the canonical ``history`` list from DPD ``parcelEvents``.
 
     Each entry is ``{timestamp, status, raw_status}`` — identical across all
-    suite carriers. ``timestamp`` combines the event ``date`` + ``time``;
+    suite carriers. ``timestamp`` combines the event ``date`` + ``time`` in the
+    parcel's own ``zone``, as DPD sends no offset;
     ``status`` maps from the stable ``eventType``; ``raw_status`` is DPD's
     own ``eventTypeText``. Sorted oldest → newest (unparseable timestamps keep
     their original order, after the parseable ones) and capped to the most
@@ -662,10 +741,11 @@ def build_history(
             "status": map_event_status(event.get("eventType"), text),
             "raw_status": text,
         }
-        dt = _parse_iso(timestamp)
+        dt = _parse_iso(timestamp, zone)
         if dt is None:
             unparseable.append(entry)
         else:
+            entry["timestamp"] = dt.isoformat()
             parseable.append((dt, entry))
     parseable.sort(key=lambda item: item[0])
     ordered = [entry for _, entry in parseable] + unparseable
@@ -768,6 +848,8 @@ def normalize_parcel(
     bu: str = DEFAULT_BU,
     uk_tracking_code: str | None = None,
     detail_extra: dict | None = None,
+    event: dict | None = None,
+    reached_pickup: bool = False,
 ) -> dict:
     """Return a carrier-agnostic parcel dict with the DPD payload under ``raw``.
 
@@ -809,12 +891,19 @@ def normalize_parcel(
 
     ``detail_extra`` holds the ``extra`` fields of the detail answer; the list
     entry wins where both have one.
+
+    ``event`` is the newest history entry that maps; it only decides when the
+    parcel's own status is one we do not know. ``reached_pickup`` says the
+    parcel was at a pickup point before.
     """
     description = _description(parcel)
-    status = map_parcel_status(parcel)
+    status = map_parcel_status(parcel, event["status"] if event else None)
     delivered = status is ParcelStatus.DELIVERED
     delivered_at: str | None = None
-    if delivered:
+    if delivered and event and not has_known_description(parcel):
+        # The parcel's own time belongs to the newer status we do not know.
+        delivered_at = event["timestamp"]
+    elif delivered:
         dt = shipment_delivery_dt(parcel)
         delivered_at = dt.isoformat() if dt else None
     start, end = shipment_planned_window(parcel)
@@ -824,7 +913,9 @@ def normalize_parcel(
     )
     is_shop = is_parcel_shop(parcel)
     pickup = is_pickup(
-        is_shop, status, (event.get("status") for event in history or [])
+        is_shop or reached_pickup,
+        status,
+        (entry.get("status") for entry in history or []),
     )
     return {
         "carrier": "DPD",
@@ -870,14 +961,7 @@ def shipment_planned_window(shipment: dict) -> tuple[datetime | None, datetime |
     Returns ``(None, None)`` when even the date is missing or
     unparseable.
     """
-    tz_id = (shipment.get("status") or {}).get("eventDateAndTimeZoneId")
-    tz: timezone | ZoneInfo = UTC
-    if tz_id:
-        try:
-            # suite: allow zoneinfo (loaded off the event loop by the coordinator before parsing)
-            tz = ZoneInfo(tz_id)
-        except Exception:  # noqa: BLE001 - bad tz string from API
-            tz = UTC
+    tz = shipment_zone(shipment)
 
     fmp = shipment.get("fmpDeliveryDateAndTime") or {}
     fmp_date = fmp.get("deliveryDate")
@@ -949,7 +1033,7 @@ def shipment_delivery_dt(shipment: dict) -> datetime | None:
 
     Prefers ``status.eventDateAndTime`` (naive ISO 8601) combined with
     ``status.eventDateAndTimeZoneId`` (IANA timezone). Falls back to the
-    plain ``deliveryDate`` (date) at start-of-day UTC.
+    plain ``deliveryDate`` (date) at the start of the parcel's own day.
     """
     status = shipment.get("status") or {}
     moment = status.get("eventDateAndTime")
@@ -960,15 +1044,7 @@ def shipment_delivery_dt(shipment: dict) -> datetime | None:
             dt = None
         if dt is not None:
             if dt.tzinfo is None:
-                tz_id = status.get("eventDateAndTimeZoneId")
-                tz: timezone | ZoneInfo = UTC
-                if tz_id:
-                    try:
-                        # suite: allow zoneinfo (loaded off the event loop by the coordinator before parsing)
-                        tz = ZoneInfo(tz_id)
-                    except Exception:  # noqa: BLE001 - bad tz string from API
-                        tz = UTC
-                dt = dt.replace(tzinfo=tz)
+                dt = dt.replace(tzinfo=shipment_zone(shipment))
             return dt
 
     date_str = shipment.get("deliveryDate")
@@ -978,4 +1054,4 @@ def shipment_delivery_dt(shipment: dict) -> datetime | None:
         d = datetime.fromisoformat(date_str)
     except ValueError:
         return None
-    return d.replace(tzinfo=UTC)
+    return d.replace(tzinfo=shipment_zone(shipment))

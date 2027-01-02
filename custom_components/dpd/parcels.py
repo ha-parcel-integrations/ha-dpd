@@ -122,7 +122,10 @@ def _apply_delivered_filter(shipments: list[dict], entry: ConfigEntry) -> list[d
             if (dt := shipment_delivery_dt(s)) is None or dt >= cutoff
         ]
 
-    return shipments[:filter_amount]
+    never = datetime.min.replace(tzinfo=UTC)
+    return sorted(
+        shipments, key=lambda s: shipment_delivery_dt(s) or never, reverse=True
+    )[:filter_amount]
 
 
 def _apply_delivered_filter_canonical(

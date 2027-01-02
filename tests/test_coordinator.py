@@ -842,6 +842,8 @@ async def test_enrich_detail_cache_populates_receiver_weight_dimensions(hass):
             "extra": {},
             "_status_description": "PARCEL_HANDED",
             "_parcel_shop": False,
+            "event": None,
+            "reached_pickup": False,
         }
     }
 
@@ -2431,11 +2433,9 @@ def test_augment_dimensions_rounds_floats_to_int():
     assert result["text"] == "31 x 24 x 17 cm"
 
 
-def test_augment_dimensions_text_is_none_when_any_field_missing():
-    result = _augment_dimensions({"length": 31, "width": 23})
-    assert "text" in result and result["text"] is None
-    # The partial fields are still present so callers can use what they have.
-    assert result["length"] == 31
+@pytest.mark.parametrize("height", [None, 0, "17"])
+def test_augment_dimensions_needs_three_real_sides(height):
+    assert _augment_dimensions({"length": 31, "width": 23, "height": height}) is None
 
 
 def test_augment_dimensions_returns_none_for_empty_input():
@@ -2604,7 +2604,7 @@ def test_build_history_entry_shape_and_order():
         ParcelStatus.OUT_FOR_DELIVERY,
         ParcelStatus.DELIVERED,
     ]
-    assert history[0]["timestamp"] == "2026-06-24T08:00:00"
+    assert history[0]["timestamp"] == "2026-06-24T08:00:00+00:00"
     assert history[-1]["raw_status"] == "Delivery - Delivered"
     assert set(history[0]) == {"timestamp", "status", "raw_status"}
 
@@ -2627,7 +2627,12 @@ def test_build_history_caps_to_max_events():
     ]
     history = build_history(many)
     assert len(history) == 20
-    assert history[0]["timestamp"] == "2026-06-24T04:00:00"
+    assert history[0]["timestamp"] == "2026-06-24T04:00:00+00:00"
+
+
+def test_build_history_dates_events_in_the_parcels_own_zone():
+    history = build_history(_EVENTS, zone=ZoneInfo("Europe/Amsterdam"))
+    assert history[0]["timestamp"] == "2026-06-24T08:00:00+02:00"
 
 
 def test_build_history_respects_custom_cap():
@@ -3208,3 +3213,152 @@ async def test_the_retry_is_not_moved_out_of_the_quiet_window(hass):
         assert coordinator.update_interval == timedelta(minutes=RETRY_INTERVAL_MINUTES)
         await coordinator.async_refresh()
         assert coordinator.update_interval > timedelta(hours=5)
+
+
+# ---------------------------------------------------------------------------
+# A status we do not know, an unexpected inbox, and what history-off keeps
+# ---------------------------------------------------------------------------
+
+
+def _event(event_type: str, time: str) -> dict:
+    return {
+        "date": "2026-06-24",
+        "time": time,
+        "eventType": event_type,
+        "eventTypeText": event_type,
+    }
+
+
+def _general_client(shipment: dict, *details: dict | None) -> MagicMock:
+    client = MagicMock()
+    client.bu = "DPD-NL"
+    client.async_get_parcels = AsyncMock(return_value=envelope([shipment]))
+    client.async_get_parcel_detail = AsyncMock(side_effect=details)
+    return client
+
+
+@pytest.mark.parametrize("include_history", [True, False])
+async def test_unknown_status_falls_back_to_the_newest_mapped_event(
+    hass, include_history
+):
+    shipment = shipment_sample("WARPED", parcel_number="01ABC")
+    client = _general_client(
+        shipment,
+        {
+            "parcelEvents": [
+                _event("QQ9", "12:00:00"),
+                _event("DLO", "09:00:00"),
+                _event("ORI", "08:00:00"),
+            ]
+        },
+    )
+    coordinator = DpdCoordinator(
+        hass, client, _mock_entry(include_history=include_history)
+    )
+    for _ in range(2):
+        parcel = (await coordinator._async_update_data())["incoming_active"][0]
+        assert parcel["status"] is ParcelStatus.OUT_FOR_DELIVERY
+        assert parcel["raw_status"] == "WARPED"
+        assert (parcel["history"] is None) is not include_history
+    assert client.async_get_parcel_detail.await_count == 1
+
+
+async def test_unknown_status_on_a_delivered_parcel_is_filed_as_delivered(hass):
+    shipment = shipment_sample(
+        "WARPED", parcel_number="01ABC", event_dt="2026-06-25T10:00:00"
+    )
+    client = _general_client(shipment, {"parcelEvents": [_event("DEY", "14:00:00")]})
+    coordinator = DpdCoordinator(hass, client, _mock_entry("parcels", 5))
+
+    result = await coordinator._async_update_data()
+
+    assert result["incoming_active"] == []
+    delivered = result["incoming_delivered"][0]
+    assert delivered["status"] is ParcelStatus.DELIVERED
+    # The event's own moment, not that of the status we do not know.
+    assert delivered["delivered_at"] == "2026-06-24T14:00:00+02:00"
+
+
+async def test_pickup_survives_collection_with_history_off(hass):
+    waiting = shipment_sample("AVAILABLE_FOR_COLLECTION", parcel_number="01ABC")
+    client = _general_client(waiting, {"receiver": {"name": "Jane Doe"}})
+    coordinator = DpdCoordinator(hass, client, _mock_entry("parcels", 5))
+    await coordinator._async_update_data()
+
+    client.async_get_parcels.return_value = envelope(
+        [shipment_sample("DELIVERED", parcel_number="01ABC")]
+    )
+    result = await coordinator._async_update_data()
+    assert result["incoming_delivered"][0]["pickup"] is True
+
+
+async def test_pickup_is_read_from_the_events_after_a_restart(hass):
+    client = _general_client(
+        shipment_sample("DELIVERED", parcel_number="01ABC"),
+        {"parcelEvents": [_event("DODEI", "09:00:00"), _event("DODEY", "10:00:00")]},
+    )
+    coordinator = DpdCoordinator(hass, client, _mock_entry("parcels", 5))
+    parcel = (await coordinator._async_update_data())["incoming_delivered"][0]
+    assert parcel["pickup"] is True
+    assert parcel["history"] is None
+
+
+async def test_zero_weight_and_dimensions_are_not_published(hass):
+    client = _general_client(
+        shipment_sample("IN_TRANSIT", parcel_number="01ABC"),
+        {"weight": 0, "dimensions": {"length": 0, "width": 0, "height": 0}},
+    )
+    coordinator = DpdCoordinator(hass, client, _mock_entry())
+    parcel = (await coordinator._async_update_data())["incoming_active"][0]
+    assert parcel["weight"] is None
+    assert parcel["dimensions"] is None
+
+
+def test_date_only_delivery_is_the_start_of_the_parcels_own_day():
+    shipment = shipment_sample("DELIVERED", delivery_date="2026-06-24")
+    assert shipment_delivery_dt(shipment).isoformat() == "2026-06-24T00:00:00+02:00"
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [{}, [], {"shipments": []}, {"incomingShipments": {}, "sendingShipments": []}],
+)
+async def test_an_inbox_without_usable_lists_is_a_failed_poll(
+    hass, caplog, monkeypatch, payload
+):
+    monkeypatch.setattr(
+        "custom_components.dpd.countries.general._inbox_problems_logged", set()
+    )
+    client = _general_client({})
+    client.async_get_parcels.return_value = payload
+    coordinator = DpdCoordinator(hass, client, _mock_entry())
+    for _ in range(2):
+        with pytest.raises(UpdateFailed):
+            await coordinator._async_update_data()
+    assert caplog.text.count("unexpected parcel list") in (1, 2)
+
+
+async def test_one_absent_or_empty_list_is_not_an_outage(hass):
+    client = _general_client(shipment_sample("IN_TRANSIT"), {})
+    client.async_get_parcels.return_value.pop("sendingShipments")
+    coordinator = DpdCoordinator(hass, client, _mock_entry())
+    assert len((await coordinator._async_update_data())["incoming_active"]) == 1
+
+    client.async_get_parcels.return_value = {
+        "incomingShipments": None,
+        "sendingShipments": None,
+    }
+    assert (await coordinator._async_update_data())["incoming_active"] == []
+
+
+async def test_n_most_recent_reads_the_details_of_the_parcels_it_shows(hass):
+    client = _general_client({}, {"weight": 1.5})
+    client.async_get_parcels.return_value = envelope(
+        [
+            shipment_sample(parcel_number="OLD", event_dt="2026-06-01T10:00:00"),
+            shipment_sample(parcel_number="NEW", event_dt="2026-06-09T10:00:00"),
+        ]
+    )
+    coordinator = DpdCoordinator(hass, client, _mock_entry("parcels", 1))
+    shown = (await coordinator._async_update_data())["incoming_delivered"]
+    assert [(p["barcode"], p["weight"]) for p in shown] == [("NEW", 1.5)]

@@ -40,7 +40,17 @@ from .countries.at.extra_fields import FIELDS as AT_FIELDS
 from .countries.at.session import DpdAtSession
 from .countries.de import async_get_all_parcels_de
 from .countries.de.session import DpdDeSession
-from .countries.general import is_parcel_shop, public_raw
+from .countries.general import (
+    has_known_description,
+    is_parcel_shop,
+    map_parcel_status,
+    newest_mapped_event,
+    positive_number,
+    public_raw,
+    reached_pickup_point,
+    shipment_zone,
+    split_inbox,
+)
 from .countries.general.extra_fields import FIELDS as GENERAL_FIELDS
 from .countries.pl import is_finished, merge_detail, normalize_parcel_pl
 from .countries.pl.extra_fields import FIELDS as PL_FIELDS
@@ -251,6 +261,9 @@ class DpdCoordinator(DataUpdateCoordinator[dict[str, list[dict]]]):
         # barcode -> a sibling's list-shaped record from its last successful
         # detail call; once it reads delivered, it is not fetched again.
         self._sibling_cache: dict[str, dict[str, Any]] = {}
+        # Parcels once seen waiting at a pickup point: with the history option
+        # off nothing else remembers it after collection.
+        self._seen_at_pickup_point: set[str] = set()
         # barcode -> track.dpd.co.uk parcelCode, or ``None`` on a failed
         # lookup. UK-only (see _enrich_uk_tracking_cache); the code never
         # changes for a given parcel, so — like the detail cache above — one
@@ -280,6 +293,21 @@ class DpdCoordinator(DataUpdateCoordinator[dict[str, list[dict]]]):
     def current_tier_minutes(self) -> int | None:
         """Tier minutes computed on the last refresh (diagnostics only)."""
         return self._current_tier_minutes
+
+    def _general_status(self, shipment: dict) -> ParcelStatus:
+        """Map a raw shipment, with its newest known event as the fallback."""
+        cached = self._detail_cache.get(shipment.get("parcelNumber") or "") or {}
+        event = cached.get("event")
+        return map_parcel_status(shipment, event["status"] if event else None)
+
+    def _split_delivered(self, shipments: list[dict]) -> tuple[list[dict], list[dict]]:
+        """Split raw shipments into ``(active, delivered)``."""
+        active: list[dict] = []
+        delivered: list[dict] = []
+        for shipment in shipments:
+            done = self._general_status(shipment) is ParcelStatus.DELIVERED
+            (delivered if done else active).append(shipment)
+        return active, delivered
 
     def _apply_contents(self, parcel: dict) -> None:
         """Put the user's own contents text over the carrier's, when there is one."""
@@ -430,7 +458,7 @@ class DpdCoordinator(DataUpdateCoordinator[dict[str, list[dict]]]):
         """
         assert self._client is not None
         try:
-            payload = await self._client.async_get_parcels()
+            incoming, outgoing = split_inbox(await self._client.async_get_parcels())
         except DpdAuthError as err:
             _LOGGER.error("DPD authentication failed: %s", err)
             raise ConfigEntryAuthFailed("DPD authentication failed") from err
@@ -438,9 +466,6 @@ class DpdCoordinator(DataUpdateCoordinator[dict[str, list[dict]]]):
             _LOGGER.warning("DPD parcels endpoint unreachable: %s", err)
             raise UpdateFailed(f"DPD error: {err}") from err
         # aiohttp.ClientError is wrapped automatically by DataUpdateCoordinator.
-
-        incoming = payload.get("incomingShipments") or []
-        outgoing = payload.get("sendingShipments") or []
 
         log_unknown_descriptions(incoming + outgoing)
         # Before anything is added to the entries below.
@@ -474,13 +499,14 @@ class DpdCoordinator(DataUpdateCoordinator[dict[str, list[dict]]]):
         # so from here on they are parcels like any other.
         if siblings := await self._async_get_siblings(incoming):
             log_unknown_descriptions(siblings)
-            for sibling in siblings:
-                if zone := (sibling.get("status") or {}).get("eventDateAndTimeZoneId"):
-                    await dt_util.async_get_time_zone(zone)
             incoming = incoming + siblings
-            incoming_active = filter_active_shipments(incoming)
-            all_incoming_delivered = filter_delivered_shipments(incoming)
-            incoming_delivered = self._apply_delivered_filter(all_incoming_delivered)
+
+        # Split again: a sibling joined, or the events of a parcel whose own
+        # status we do not know say it was delivered.
+        incoming_active, all_incoming_delivered = self._split_delivered(incoming)
+        incoming_delivered = self._apply_delivered_filter(all_incoming_delivered)
+        outgoing_active, all_outgoing_delivered = self._split_delivered(outgoing)
+        outgoing_delivered = self._apply_delivered_filter(all_outgoing_delivered)
 
         bu = self._client.bu
         if bu == "DPD-UK":
@@ -511,7 +537,10 @@ class DpdCoordinator(DataUpdateCoordinator[dict[str, list[dict]]]):
             )
 
         def _normalize(parcel: dict) -> dict:
-            cached = self._detail_cache.get(parcel.get("parcelNumber") or "") or {}
+            barcode = parcel.get("parcelNumber") or ""
+            cached = self._detail_cache.get(barcode) or {}
+            if self._general_status(parcel) is ParcelStatus.AT_PICKUP_POINT:
+                self._seen_at_pickup_point.add(barcode)
             weight = cached.get("weight")
             dimensions = cached.get("dimensions")
             history = cached.get("history")
@@ -547,9 +576,10 @@ class DpdCoordinator(DataUpdateCoordinator[dict[str, list[dict]]]):
                 history=history,
                 detail_extra=detail_extra,
                 bu=bu,
-                uk_tracking_code=self._uk_tracking_cache.get(
-                    parcel.get("parcelNumber") or ""
-                ),
+                uk_tracking_code=self._uk_tracking_cache.get(barcode),
+                event=cached.get("event"),
+                reached_pickup=bool(cached.get("reached_pickup"))
+                or barcode in self._seen_at_pickup_point,
             )
 
         normalized_active = sort_parcels_by_ts(
@@ -988,13 +1018,14 @@ class DpdCoordinator(DataUpdateCoordinator[dict[str, list[dict]]]):
                     "_parcel_shop", is_parcel_shop(shipment)
                 ) != is_parcel_shop(shipment):
                     pass
-                elif not include_history:
+                elif not include_history and has_known_description(shipment):
                     # Successfully fetched and history is off: the cached
                     # fields are immutable — never refetch.
                     continue
                 elif cached.get("_status_description") == _description(shipment):
-                    # History on: only refetch to refresh the timeline, and
-                    # only when the status has actually moved.
+                    # Only refetch to refresh the timeline (or the events that
+                    # stand in for a status we do not know), and only when the
+                    # status has actually moved.
                     continue
             detail = await self._client.async_get_parcel_detail(
                 barcode,
@@ -1021,16 +1052,22 @@ class DpdCoordinator(DataUpdateCoordinator[dict[str, list[dict]]]):
     def _remember_detail(self, barcode: str, shipment: dict, detail: dict) -> None:
         """Store a successful detail answer and the other parcels it names."""
         GENERAL_FIELDS.warn_unknown_fields(detail)
+        events = detail.get("parcelEvents")
+        needs_event = not has_known_description(shipment)
+        # Not built otherwise: it reports every event code we do not know.
+        history = (
+            build_history(events, zone=shipment_zone(shipment))
+            if self._include_history or needs_event
+            else []
+        )
         self._detail_cache[barcode] = {
             "receiver_name": ((detail.get("receiver") or {}).get("name")),
-            "weight": detail.get("weight"),
+            "weight": positive_number(detail.get("weight")),
             "dimensions": _augment_dimensions(detail.get("dimensions")),
             "extra": GENERAL_FIELDS.build_extra(detail),
-            "history": (
-                build_history(detail.get("parcelEvents"))
-                if self._include_history
-                else None
-            ),
+            "history": history if self._include_history else None,
+            "event": newest_mapped_event(history) if needs_event else None,
+            "reached_pickup": reached_pickup_point(events),
             # Remembered so we can detect a status change and refetch the
             # growing history timeline (see _enrich_detail_cache).
             "_status_description": _description(shipment),
@@ -1074,6 +1111,11 @@ class DpdCoordinator(DataUpdateCoordinator[dict[str, list[dict]]]):
                     # An answer about another parcel counts as a failed call.
                     if detail is not None and detail.get("parcelNumber") == number:
                         record = shipment_from_detail(detail)
+                        # Loaded off the event loop, before it dates the events.
+                        if zone := (record.get("status") or {}).get(
+                            "eventDateAndTimeZoneId"
+                        ):
+                            await dt_util.async_get_time_zone(zone)
                         # One shipment, one sender: the list's name for it,
                         # else the one in the sibling's own detail.
                         if sender := shipment.get("senderName") or (
