@@ -645,7 +645,7 @@ class DpdCoordinator(DataUpdateCoordinator[dict[str, list[dict]]]):
                         )
                         PL_FIELDS.warn_unknown_fields(detail_payload)
                         return {**parcel, **detail_payload}
-                except (DpdApiError, aiohttp.ClientError):
+                except (DpdApiError, aiohttp.ClientError, TimeoutError, ValueError):
                     return parcel
 
             enriched = await asyncio.gather(*(detail(p) for p in active))

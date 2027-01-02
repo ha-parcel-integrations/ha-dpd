@@ -556,10 +556,34 @@ async def test_coordinator_pl_merges_detail_payload_into_active_parcel(hass):
     assert result["incoming_active"][0]["planned_from"] == "2026-09-10T00:00:00+02:00"
 
 
-async def test_coordinator_pl_falls_back_to_undetailed_parcel_on_detail_failure(hass):
+async def test_coordinator_pl_survives_a_timestamp_without_offset(hass):
+    naive = _pl_parcel("A", status="DELIVERED")
+    naive["delivery"]["delivered_datetime"] = "2026-09-10T10:00:00"
+    aware = _pl_parcel("B", status="DELIVERED")
+    aware["delivery"]["delivered_datetime"] = "2026-09-10T09:00:00Z"
+    pl_session = MagicMock()
+    pl_session.async_get_parcels = AsyncMock(return_value=[naive, aware])
+    coordinator = DpdCoordinator(
+        hass, None, _mock_entry("parcels", 10), pl_session=pl_session
+    )
+
+    result = await coordinator._async_update_data()
+
+    assert [p["barcode"] for p in result["incoming_delivered"]] == ["B", "A"]
+    coordinator.config_entry = _mock_entry("days", 7)
+    assert (await coordinator._async_update_data())["incoming_delivered"] == []
+
+
+@pytest.mark.parametrize(
+    "error",
+    [DpdApiError(500), aiohttp.ClientError(), TimeoutError(), ValueError("html")],
+)
+async def test_coordinator_pl_falls_back_to_undetailed_parcel_on_detail_failure(
+    hass, error
+):
     pl_session = MagicMock()
     pl_session.async_get_parcels = AsyncMock(return_value=[_pl_parcel("A")])
-    pl_session.async_get_parcel_detail = AsyncMock(side_effect=DpdApiError(500))
+    pl_session.async_get_parcel_detail = AsyncMock(side_effect=error)
     coordinator = DpdCoordinator(hass, None, _mock_entry(), pl_session=pl_session)
 
     result = await coordinator._async_update_data()

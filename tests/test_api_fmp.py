@@ -8,6 +8,7 @@ focuses on the FMP sub-API shipped in 1.3.0.
 from contextlib import asynccontextmanager
 from unittest.mock import AsyncMock, MagicMock
 
+import aiohttp
 import pytest
 
 from custom_components.dpd.api import DpdApiClient
@@ -109,3 +110,21 @@ async def test_fmp_authenticate_uses_hashcode_credentials():
         "authMethod": "HASHCODE",
         "credentials": "the-hashcode",
     }
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "error", [aiohttp.ClientConnectionError(), TimeoutError(), ValueError("html")]
+)
+async def test_fmp_failure_is_swallowed(error):
+    response = _mock_response(200, None)
+    response.json = AsyncMock(side_effect=error)
+    client = _client(_mock_session(response))
+    assert await client.async_fmp_delivery_window("abc") is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("body", [None, [], "text"])
+async def test_fmp_failure_is_swallowed_odd_body(body):
+    client = _client(_mock_session(_mock_response(200, body)))
+    assert await client.async_fmp_delivery_window("abc") is None

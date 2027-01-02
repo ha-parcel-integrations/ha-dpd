@@ -64,6 +64,16 @@ from .extra_fields import FIELDS
 
 _LOGGER = logging.getLogger(__name__)
 
+# What a call that only adds detail may fail with; ValueError is an error page
+# instead of JSON.
+_OPTIONAL_CALL_ERRORS = (
+    DpdApiError,
+    DpdAuthError,
+    aiohttp.ClientError,
+    TimeoutError,
+    ValueError,
+)
+
 __all__ = [
     "BUSINESS_UNITS",
     "DEFAULT_BU",
@@ -281,9 +291,10 @@ class GeneralApiClient:
             ) as response:
                 if response.status != 200:
                     return None
-                return await response.json(content_type=None)
-        except aiohttp.ClientError:
+                body = await response.json(content_type=None)
+        except _OPTIONAL_CALL_ERRORS:
             return None
+        return body if isinstance(body, dict) else None
 
     async def async_fmp_delivery_window(self, hashcode: str) -> dict[str, Any] | None:
         """Fetch the Follow My Parcel delivery window for a parcel hashcode.
@@ -297,25 +308,9 @@ class GeneralApiClient:
         """
         try:
             fmp_token = await self._async_fmp_authenticate(hashcode)
-        except DpdApiError as err:
-            _LOGGER.debug(
-                "FMP authenticate failed for hashcode %s: HTTP %d",
-                hashcode[:8],
-                err.status_code,
-            )
-            return None
-        except DpdAuthError as err:
-            _LOGGER.debug("FMP authenticate returned no token: %s", err)
-            return None
-
-        try:
             shipment = await self._async_fmp_shipment(fmp_token)
-        except DpdApiError as err:
-            _LOGGER.debug(
-                "FMP shipment fetch failed for hashcode %s: HTTP %d",
-                hashcode[:8],
-                err.status_code,
-            )
+        except _OPTIONAL_CALL_ERRORS as err:
+            _LOGGER.debug("FMP delivery window unavailable: %r", err)
             return None
 
         delivery = shipment.get("deliveryDateAndTime")
@@ -334,9 +329,9 @@ class GeneralApiClient:
         ) as response:
             if response.status != 200:
                 raise DpdApiError(response.status)
-            body: dict[str, Any] = await response.json(content_type=None)
+            body = await response.json(content_type=None)
 
-        token = body.get("access_token")
+        token = body.get("access_token") if isinstance(body, dict) else None
         if not token:
             raise DpdAuthError("DPD FMP authenticate did not return a token")
         return token
@@ -354,8 +349,8 @@ class GeneralApiClient:
         ) as response:
             if response.status != 200:
                 raise DpdApiError(response.status)
-            data: dict[str, Any] = await response.json(content_type=None)
-        return data
+            data = await response.json(content_type=None)
+        return data if isinstance(data, dict) else {}
 
     async def async_get_uk_tracking_code(self, parcel_number: str) -> str | None:
         """Resolve the ``track.dpd.co.uk`` parcelCode for a UK parcel number.
@@ -384,14 +379,14 @@ class GeneralApiClient:
             ) as response:
                 if response.status != 200:
                     return None
-                body: dict[str, Any] = await response.json(content_type=None)
-        except aiohttp.ClientError:
+                body = await response.json(content_type=None)
+        except _OPTIONAL_CALL_ERRORS:
             return None
 
-        matches = body.get("data") or []
-        if not matches:
+        matches = body.get("data") if isinstance(body, dict) else None
+        if not isinstance(matches, list) or not matches:
             return None
-        return matches[0].get("parcelCode")
+        return matches[0].get("parcelCode") if isinstance(matches[0], dict) else None
 
     async def _async_call_with_reauth(self, coro_fn: Any) -> Any:
         """Call coro_fn(), re-authenticating once if the session has expired."""

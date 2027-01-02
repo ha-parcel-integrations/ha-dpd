@@ -390,3 +390,21 @@ async def test_add_parcel_signs_in_again_once_on_an_expired_session():
     client.async_login = AsyncMock()
     await client.async_add_parcel("01234567890123")
     client.async_login.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "error", [aiohttp.ClientConnectionError(), TimeoutError(), ValueError("html")]
+)
+async def test_get_parcel_detail_failure_is_swallowed(error):
+    response = _mock_response(200, None)
+    response.json = AsyncMock(side_effect=error)
+    client = _client(_mock_session(response))
+    assert await client.async_get_parcel_detail("01XXX") is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("body", [None, [], "text"])
+async def test_get_parcel_detail_failure_is_swallowed_odd_body(body):
+    client = _client(_mock_session(_mock_response(200, body)))
+    assert await client.async_get_parcel_detail("01XXX") is None

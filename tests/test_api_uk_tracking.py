@@ -110,3 +110,21 @@ async def test_uk_tracking_code_returns_none_on_client_error():
     client = _client(session)
 
     assert await client.async_get_uk_tracking_code("01234567890123") is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "error", [aiohttp.ClientConnectionError(), TimeoutError(), ValueError("html")]
+)
+async def test_uk_tracking_failure_is_swallowed(error):
+    response = _mock_response(200, None)
+    response.json = AsyncMock(side_effect=error)
+    client = _client(_mock_session(response))
+    assert await client.async_get_uk_tracking_code("01234567890123") is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("body", [None, [], {"data": ["text"]}])
+async def test_uk_tracking_failure_is_swallowed_odd_body(body):
+    client = _client(_mock_session(_mock_response(200, body)))
+    assert await client.async_get_uk_tracking_code("01234567890123") is None
