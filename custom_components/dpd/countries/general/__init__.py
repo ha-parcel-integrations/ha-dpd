@@ -128,7 +128,7 @@ class GeneralApiClient:
         """Run the three-step auth flow and return the DPD access token.
 
         1. Keycloak login with username/password
-        2. Fetch a guest token using the hardcoded mobile app client credentials
+        2. Fetch a guest token
         3. Exchange the Keycloak token for a DPD user token via consignee-sso
         """
         kc_token = await self._async_keycloak_login()

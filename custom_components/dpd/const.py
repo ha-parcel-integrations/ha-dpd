@@ -162,8 +162,6 @@ DPD_FMP_SHIPMENT_URL = f"{DPD_BASE_URL}/v3/fmp/shipment"
 DPD_UK_REFERENCE_URL = "https://apis.track.dpd.co.uk/v1/reference"
 DPD_UK_TRACKING_URL = "https://track.dpd.co.uk/parcels"
 
-# myDPD Mobile App client credentials (base64 of "<client_id>:<client_secret>"),
-# fetched from DPD's Firebase Remote Config and hardcoded in the mobile app.
 DPD_BASIC_TOKEN = "bXlEUEQgTW9iaWxlIEFwcDpaMVdzeTQ4RGpseWcweDdVWjhvWTlYdmZIT2xIbW4yTmpJdnYycmpVVjY3N1hDOGhiTGlkNHY2OWpCQzlvZnpU"
 
 USER_AGENT = "okhttp/4.12.0"
