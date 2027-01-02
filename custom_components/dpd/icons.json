@@ -46,6 +46,9 @@
   "services": {
     "track_parcel": {
       "service": "mdi:package-variant-plus"
+    },
+    "update_contents": {
+      "service": "mdi:text-box-edit-outline"
     }
   }
 }

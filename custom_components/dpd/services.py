@@ -99,15 +99,20 @@ def async_setup_services(hass: HomeAssistant) -> None:
             if CONF_CONTENTS in call.data and coordinator.contents_store.async_set(
                 number, call.data[CONF_CONTENTS]
             ):
-                await coordinator.async_request_refresh()
+                coordinator.async_reapply_contents()
             return
 
         try:
             await adder.async_add_parcel(number)
         except DpdParcelNotFoundError as err:
             raise ServiceValidationError(f"DPD does not know parcel {number}") from err
-        except (DpdAuthError, DpdApiError, aiohttp.ClientError) as err:
-            raise HomeAssistantError(f"Could not reach DPD: {err}") from err
+        except (
+            DpdAuthError,
+            DpdApiError,
+            aiohttp.ClientError,
+            TimeoutError,
+        ) as err:
+            raise HomeAssistantError(f"Could not reach DPD: {err!r}") from err
 
         if CONF_CONTENTS in call.data:
             # Stored before the refresh, which puts it on the parcel.
@@ -157,7 +162,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
         for entry in targets:
             coordinator = entry.runtime_data.coordinator
             if coordinator.contents_store.async_set(code, call.data.get(CONF_CONTENTS)):
-                await coordinator.async_request_refresh()
+                coordinator.async_reapply_contents()
 
     hass.services.async_register(
         DOMAIN, SERVICE_TRACK_PARCEL, _track, schema=_TRACK_SCHEMA

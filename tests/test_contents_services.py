@@ -34,7 +34,7 @@ OLD_DELIVERED = "01234567890333"
 UNLISTED = "01234567890555"
 NEW = "01234567890123"
 STORE_KEY = f"{DOMAIN}.contents.%s"
-REFRESH = f"{DpdCoordinator.__module__}.DpdCoordinator.async_request_refresh"
+REAPPLY = f"{DpdCoordinator.__module__}.DpdCoordinator.async_reapply_contents"
 LONG_AGO = "2020-01-06T12:00:00"
 
 
@@ -175,22 +175,22 @@ async def test_update_contents_stores_a_code_not_on_the_account(hass, account):
     assert _stored(entry, UNLISTED) == "Running shoes"
 
 
-async def test_update_contents_refreshes_only_when_something_changed(hass, account):
+async def test_update_contents_reapplies_only_when_something_changed(hass, account):
     await _setup(hass)
     data = {"tracking_code": LISTED, "contents": "Running shoes"}
-    with patch(REFRESH, new=AsyncMock()) as refresh:
+    with patch(REAPPLY, new=MagicMock()) as reapply:
         await hass.services.async_call(
             DOMAIN, SERVICE_UPDATE_CONTENTS, data, blocking=True
         )
-        assert refresh.await_count == 1
+        assert reapply.call_count == 1
         await hass.services.async_call(
             DOMAIN, SERVICE_UPDATE_CONTENTS, data, blocking=True
         )
-        assert refresh.await_count == 1
+        assert reapply.call_count == 1
         await hass.services.async_call(
             DOMAIN, SERVICE_UPDATE_CONTENTS, {"tracking_code": UNLISTED}, blocking=True
         )
-        assert refresh.await_count == 1
+        assert reapply.call_count == 1
 
 
 async def test_update_contents_rejects_an_empty_code(hass, account):
@@ -267,7 +267,7 @@ async def test_several_accounts_store_in_the_one_that_lists_the_code(hass, accou
     first, second = await _two_accounts(hass)
     first.runtime_data.coordinator.known_codes = frozenset()
 
-    with patch(REFRESH, new=AsyncMock()) as refresh:
+    with patch(REAPPLY, new=MagicMock()) as reapply:
         await hass.services.async_call(
             DOMAIN,
             SERVICE_UPDATE_CONTENTS,
@@ -277,13 +277,13 @@ async def test_several_accounts_store_in_the_one_that_lists_the_code(hass, accou
 
     assert _stored(first, LISTED) is None
     assert _stored(second, LISTED) == "Shoes"
-    assert refresh.await_count == 1
+    assert reapply.call_count == 1
 
 
 async def test_a_code_in_two_accounts_is_stored_in_both(hass, account):
     first, second = await _two_accounts(hass)
 
-    with patch(REFRESH, new=AsyncMock()) as refresh:
+    with patch(REAPPLY, new=MagicMock()) as reapply:
         await hass.services.async_call(
             DOMAIN,
             SERVICE_UPDATE_CONTENTS,
@@ -293,14 +293,14 @@ async def test_a_code_in_two_accounts_is_stored_in_both(hass, account):
 
     assert _stored(first, LISTED) == "Shoes"
     assert _stored(second, LISTED) == "Shoes"
-    assert refresh.await_count == 2
+    assert reapply.call_count == 2
 
 
-async def test_several_accounts_refresh_only_where_the_value_changed(hass, account):
+async def test_several_accounts_reapply_only_where_the_value_changed(hass, account):
     first, second = await _two_accounts(hass)
     first.runtime_data.coordinator.contents_store.async_set(LISTED, "Shoes")
 
-    with patch(REFRESH, new=AsyncMock()) as refresh:
+    with patch(REAPPLY, new=MagicMock()) as reapply:
         await hass.services.async_call(
             DOMAIN,
             SERVICE_UPDATE_CONTENTS,
@@ -309,7 +309,7 @@ async def test_several_accounts_refresh_only_where_the_value_changed(hass, accou
         )
 
     assert _stored(second, LISTED) == "Shoes"
-    assert refresh.await_count == 1
+    assert reapply.call_count == 1
 
 
 async def test_an_unknown_code_with_several_accounts_needs_an_account(hass, account):
@@ -392,21 +392,21 @@ async def test_track_parcel_replaces_the_contents_of_a_parcel_on_the_account(
     entry = await _setup(hass)
     await _update(hass, tracking_code=LISTED, contents="Garden hose")
 
-    with patch(REFRESH, new=AsyncMock()) as refresh:
+    with patch(REAPPLY, new=MagicMock()) as reapply:
         await hass.services.async_call(
             DOMAIN,
             SERVICE_TRACK_PARCEL,
             {"tracking_code": LISTED, "contents": "Running shoes"},
             blocking=True,
         )
-        assert refresh.await_count == 1
+        assert reapply.call_count == 1
         await hass.services.async_call(
             DOMAIN,
             SERVICE_TRACK_PARCEL,
             {"tracking_code": LISTED, "contents": "Running shoes"},
             blocking=True,
         )
-        assert refresh.await_count == 1
+        assert reapply.call_count == 1
 
     assert _stored(entry, LISTED) == "Running shoes"
 
@@ -519,3 +519,24 @@ async def test_update_contents_works_on_every_country_source(hass, country):
 
         await _update(hass, tracking_code=COUNTRY_CODE, contents="")
         assert _contents(entry, COUNTRY_CODE) is None
+
+
+async def test_update_contents_shows_without_asking_dpd_again(hass, account):
+    entry = await _setup(hass)
+    coordinator = entry.runtime_data.coordinator
+    before = coordinator.data["incoming_active"][0]
+
+    with patch.object(coordinator, "_async_poll", new=AsyncMock()) as poll:
+        await _update(hass, tracking_code=LISTED, contents="Running shoes")
+        poll.assert_not_awaited()
+
+    assert _contents(entry, LISTED) == "Running shoes"
+    assert before["contents"] is None
+    listed = [
+        parcel
+        for state in hass.states.async_all("sensor")
+        for parcel in state.attributes.get("parcels", [])
+        if parcel["barcode"] == LISTED
+    ]
+    assert listed
+    assert {parcel["contents"] for parcel in listed} == {"Running shoes"}

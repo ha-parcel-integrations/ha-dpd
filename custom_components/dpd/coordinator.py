@@ -10,7 +10,7 @@ from typing import Any
 
 import aiohttp
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
@@ -314,6 +314,26 @@ class DpdCoordinator(DataUpdateCoordinator[dict[str, list[dict]]]):
         user_value = self.contents_store.get(parcel.get("barcode") or "")
         if user_value is not None:
             parcel["contents"] = user_value
+
+    @callback
+    def async_reapply_contents(self) -> None:
+        """Re-read the contents store into the published parcels, without a poll.
+
+        Publishes new dicts: Home Assistant's current states hold the old ones,
+        so changing those in place would look like no change at all.
+        """
+
+        def reapplied(parcel: dict) -> dict:
+            # No DPD transport fills contents, so clearing leaves nothing.
+            copy = {**parcel, "contents": None}
+            self._apply_contents(copy)
+            return copy
+
+        self.data = {
+            bucket: [reapplied(parcel) for parcel in parcels]
+            for bucket, parcels in (self.data or {}).items()
+        }
+        self.async_update_listeners()
 
     def knows_parcel(self, barcode: str) -> bool:
         """Whether the last poll saw this parcel on the account.
