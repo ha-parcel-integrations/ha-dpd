@@ -163,9 +163,8 @@ other tabs, other icons), so `delivery_window` and `pickup_point` are pending
 capabilities.
 
 **Poland (`countries/pl/`)** — separate OAuth transport, receiver inbox only
-(always returns an empty outgoing list). As of 2026-08-31
-`carrier-research/dpd/dpd-pl.md` still carries `blocker: capture`: payload
-shapes come from an independent OSS implementation, not our own consented poll.
+(always returns an empty outgoing list). Payload shapes are not confirmed on a
+parcel of our own yet, so log an unknown shape and never assume it is empty.
 
 **Austria (`countries/at/`)** — the Austrian consumer portal, authenticated by
 a bearer token from the user's own email/password login. Mechanics (endpoints,

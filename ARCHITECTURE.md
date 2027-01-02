@@ -276,11 +276,14 @@ parcel. Delivered and returned parcels are never detail-fetched.
 read-only receiver inbox, so `_async_fetch_pl` always returns an empty outgoing
 list.
 
-**PL is not capture-confirmed.** As of 2026-08-31
-`carrier-research/dpd/dpd-pl.md` still carries `blocker: capture`: the status
-vocabulary and payload shapes are sourced from an independent OSS
-implementation, not this suite's own consented list/detail poll. Treat them as
-provisional until that capture happens. The pickup-point, substitute-point and
+**An unmapped status falls back to the newest dated event that maps**, whether or
+not the history option is on. A detail answer never empties a field the list
+filled (`merge_detail`). An inbox answer without a parcel list is a failed poll,
+not an empty inbox; only an empty answer or a `null` list counts as empty.
+
+**PL is not capture-confirmed.** The status vocabulary and payload shapes have
+not been checked against a parcel of our own. Treat them as provisional until
+then. The pickup-point, substitute-point and
 locker statuses are mapped from their names in DPD's own app and have not been
 seen on a parcel. `HARD_RESERVED` and `COMPARTMENT_*` are the sender's locker
 booking, so they are `registered` and never count as a pickup;
