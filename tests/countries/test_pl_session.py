@@ -116,7 +116,7 @@ async def test_login_without_a_refresh_token_raises_auth_error():
 
 
 async def test_refresh_raises_auth_error_on_rejected_grant():
-    session = _mock_session(post=[_mock_response(401, {})])
+    session = _mock_session(post=[_mock_response(400, {"error": "invalid_grant"})])
     pl = DpdPlSession(session, refresh_token="stale-rt")
 
     with pytest.raises(DpdAuthError):
@@ -165,7 +165,7 @@ async def test_authorized_request_retries_once_on_401_then_succeeds():
     assert pl._access_token == "at-2"
 
 
-async def test_authorized_request_raises_auth_error_when_second_attempt_also_401():
+async def test_second_401_after_an_accepted_login_is_not_an_auth_error():
     session = _mock_session(
         post=[
             _mock_response(200, {"access_token": "at-1", "expires_in": 300}),
@@ -178,7 +178,7 @@ async def test_authorized_request_raises_auth_error_when_second_attempt_also_401
     )
     pl = DpdPlSession(session, refresh_token="rt-1")
 
-    with pytest.raises(DpdAuthError):
+    with pytest.raises(DpdApiError):
         await pl.async_get_parcels()
 
 
@@ -242,14 +242,14 @@ async def test_register_raises_api_error_on_server_failure():
 
 
 @pytest.mark.parametrize(
-    ("status", "body", "error"),
-    [(503, {}, DpdApiError), (200, {}, DpdAuthError)],
+    ("status", "body"),
+    [(503, {}), (200, {}), (403, None), (401, {"error": "invalid_client"})],
 )
-async def test_refresh_without_a_usable_token_raises(status, body, error):
+async def test_refresh_refused_for_another_reason_is_an_api_error(status, body):
     session = _mock_session(post=[_mock_response(status, body)])
     pl = DpdPlSession(session, refresh_token="rt-1")
 
-    with pytest.raises(error):
+    with pytest.raises(DpdApiError):
         await pl.async_login()
 
 
@@ -274,3 +274,12 @@ async def test_authorized_request_raises_api_error_on_an_unusable_answer(respons
 
     with pytest.raises(DpdApiError):
         await pl.async_get_parcels()
+
+
+async def test_refresh_answered_with_an_error_page_is_an_api_error():
+    page = _mock_response(403, None)
+    page.json = AsyncMock(side_effect=ValueError("html"))
+    pl = DpdPlSession(_mock_session(post=[page]), refresh_token="rt-1")
+
+    with pytest.raises(DpdApiError):
+        await pl.async_login()

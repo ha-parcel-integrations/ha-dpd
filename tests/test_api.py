@@ -107,11 +107,34 @@ async def test_keycloak_login_raises_with_error_when_no_description():
 
 
 @pytest.mark.asyncio
-async def test_keycloak_login_raises_with_unknown_when_no_error_info():
-    session = _mock_session(_mock_response(401, {}))
-    client = _client(session)
-    with pytest.raises(DpdAuthError, match="unknown"):
+@pytest.mark.parametrize(
+    ("status", "body"),
+    [
+        (401, {}),
+        (401, {"error": "invalid_client"}),
+        (400, {"error": "unauthorized_client"}),
+        (429, {"error": "too_many_requests"}),
+        (403, None),
+        (200, []),
+    ],
+)
+async def test_keycloak_refusal_that_is_not_the_password_is_an_api_error(status, body):
+    client = _client(_mock_session(_mock_response(status, body)))
+    with pytest.raises(DpdApiError) as exc_info:
         await client.async_login()
+    assert exc_info.value.status_code == status
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("step", [0, 1, 2])
+async def test_error_page_at_any_login_step_is_an_api_error(step):
+    page = _mock_response(403, None)
+    page.json = AsyncMock(side_effect=ValueError("html"))
+    good = [_mock_response(200, {"access_token": "x"}) for _ in range(step)]
+    client = _client(_mock_session(*good, page))
+    with pytest.raises(DpdApiError):
+        await client.async_login()
+    assert client.access_token is None
 
 
 @pytest.mark.asyncio
@@ -138,13 +161,16 @@ async def test_keycloak_login_raises_api_error_on_5xx_without_parsing_body():
 
 
 @pytest.mark.asyncio
-async def test_guest_token_step_raises_when_token_missing():
+@pytest.mark.parametrize(
+    ("status", "body"), [(200, {}), (401, {"error": "invalid_grant"})]
+)
+async def test_guest_token_refusal_is_never_the_users_password(status, body):
     session = _mock_session(
         _mock_response(200, {"access_token": "kc-token"}),
-        _mock_response(200, {}),  # no access_token in guest response
+        _mock_response(status, body),
     )
     client = _client(session)
-    with pytest.raises(DpdAuthError, match="guest token"):
+    with pytest.raises(DpdApiError):
         await client.async_login()
 
 
@@ -161,7 +187,7 @@ async def test_consignee_sso_raises_when_token_missing():
         _mock_response(200, {}),  # consignee-sso returns no token
     )
     client = _client(session)
-    with pytest.raises(DpdAuthError, match="consignee-sso"):
+    with pytest.raises(DpdApiError):
         await client.async_login()
 
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
+import contextlib
 from datetime import UTC, datetime, timedelta
 import logging
 from typing import Any
@@ -89,7 +90,15 @@ class DpdPlSession:
 
     async def _async_token(self, data: dict[str, str]) -> dict[str, Any]:
         async with self._session.post(_TOKEN_URL, data=data) as response:
-            if response.status in (400, 401, 403):
+            body: Any = None
+            if response.status < 500:
+                # ValueError is an error page instead of DPD's JSON.
+                with contextlib.suppress(ValueError):
+                    body = await response.json(content_type=None)
+            if not isinstance(body, dict):
+                body = {}
+            # Any other refusal is DPD's problem: a new SMS would not help.
+            if body.get("error") == "invalid_grant":
                 _LOGGER.warning(
                     "DPD Poland rejected an OAuth %s grant with HTTP %s; "
                     "reauthentication is required",
@@ -100,11 +109,8 @@ class DpdPlSession:
                     f"DPD Poland rejected OAuth {data.get('grant_type')} grant "
                     f"(HTTP {response.status})"
                 )
-            if response.status >= 300:
+            if response.status >= 300 or not body.get("access_token"):
                 raise DpdApiError(response.status)
-            body = await response.json(content_type=None)
-        if not isinstance(body, dict) or not body.get("access_token"):
-            raise DpdAuthError("DPD Poland token response had no access token")
         self._access_token = body["access_token"]
         new_refresh = body.get("refresh_token")
         if new_refresh:
@@ -151,8 +157,7 @@ class DpdPlSession:
                 if response.status in (401, 403) and attempt == 0:
                     self._access_token = None
                     continue
-                if response.status in (401, 403):
-                    raise DpdAuthError("DPD Poland rejected refreshed credentials")
+                # Also a second 401/403: DPD accepted the login a moment ago.
                 if response.status >= 300:
                     raise DpdApiError(response.status)
                 body = await response.json(content_type=None)

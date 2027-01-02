@@ -37,6 +37,10 @@ entry. Runtime-only; the tests don't catch a regression here.
   page, `api.py` raises `DpdApiError(status_code)` before parsing; `__init__.py`
   maps it to `ConfigEntryNotReady` (retry with backoff) instead of crashing on a
   `JSONDecodeError` or forcing reauth.
+- **Only `invalid_grant` reaches reauth** on the shared backend (from the account
+  step) and in Poland. Any other answer without a token, a refused guest token
+  included, is a `DpdApiError`: a new password or SMS would not help. The same
+  goes for a 401/403 right after DPD accepted the login.
 - **Reauth** uses `async_update_reload_and_abort`; the confirm step guards with
   `async_set_unique_id` + `_abort_if_unique_id_mismatch` so a *different* account's
   credentials abort instead of rebinding.

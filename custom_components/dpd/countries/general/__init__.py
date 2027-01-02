@@ -17,6 +17,7 @@ defined in ``const.py`` to avoid an import cycle with ``config_flow.py``.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 from datetime import UTC, datetime, timezone
 import logging
 from typing import Any
@@ -149,6 +150,35 @@ class GeneralApiClient:
         self._token = dpd_token
         return dpd_token
 
+    @staticmethod
+    async def _async_read_token(response: aiohttp.ClientResponse, step: str) -> str:
+        """Read the token of one login step.
+
+        Only ``invalid_grant`` says the user's own login is wrong. Any other
+        answer without a token, an error page included, is DPD's problem: a
+        new password would not help.
+        """
+        body: Any = None
+        if response.status < 500:
+            with contextlib.suppress(ValueError):
+                body = await response.json(content_type=None)
+        if not isinstance(body, dict):
+            body = {}
+        if token := body.get("access_token"):
+            return token
+        error = body.get("error")
+        if step == "account" and error == "invalid_grant":
+            raise DpdAuthError(
+                f"DPD login failed: {body.get('error_description') or error}"
+            )
+        _LOGGER.debug(
+            "DPD login step %s gave no token (HTTP %s, error=%r)",
+            step,
+            response.status,
+            error,
+        )
+        raise DpdApiError(response.status)
+
     async def _async_keycloak_login(self) -> str:
         data = {
             "client_id": KEYCLOAK_CLIENT_ID,
@@ -162,15 +192,7 @@ class GeneralApiClient:
             data=data,
             headers={"User-Agent": USER_AGENT},
         ) as response:
-            if response.status >= 500:
-                raise DpdApiError(response.status)
-            body: dict[str, Any] = await response.json(content_type=None)
-
-        token = body.get("access_token")
-        if not token:
-            error = body.get("error_description") or body.get("error", "unknown")
-            raise DpdAuthError(f"Keycloak login failed: {error}")
-        return token
+            return await self._async_read_token(response, "account")
 
     async def _async_guest_token(self) -> str:
         async with self._session.post(
@@ -182,14 +204,7 @@ class GeneralApiClient:
                 "User-Agent": USER_AGENT,
             },
         ) as response:
-            if response.status >= 500:
-                raise DpdApiError(response.status)
-            body: dict[str, Any] = await response.json(content_type=None)
-
-        token = body.get("access_token")
-        if not token:
-            raise DpdAuthError("DPD guest token request did not return a token")
-        return token
+            return await self._async_read_token(response, "guest")
 
     async def async_get_parcels(self) -> dict[str, Any]:
         """Retrieve the parcels payload, re-authenticating once on session expiry."""
@@ -412,14 +427,7 @@ class GeneralApiClient:
                 "User-Agent": USER_AGENT,
             },
         ) as response:
-            if response.status >= 500:
-                raise DpdApiError(response.status)
-            body: dict[str, Any] = await response.json(content_type=None)
-
-        token = body.get("access_token")
-        if not token:
-            raise DpdAuthError("DPD consignee-sso did not return a token")
-        return token
+            return await self._async_read_token(response, "consignee-sso")
 
 
 # ---------------------------------------------------------------------------
