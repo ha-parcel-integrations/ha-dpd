@@ -85,10 +85,12 @@ __all__ = [
     "filter_active_shipments",
     "filter_delivered_shipments",
     "fmp_hashcode",
+    "is_parcel_shop",
     "log_unknown_descriptions",
     "map_event_status",
     "map_parcel_status",
     "normalize_parcel",
+    "public_raw",
     "shipment_delivery_dt",
     "shipment_from_detail",
     "shipment_planned_dt",
@@ -720,6 +722,34 @@ def _tracking_url(parcel: dict, bu: str = DEFAULT_BU) -> str | None:
     )
 
 
+def is_parcel_shop(shipment: dict) -> bool:
+    """Whether DPD delivers this shipment to a ParcelShop."""
+    return (shipment.get("status") or {}).get("deliveryType") == "PARCELSHOP"
+
+
+def public_raw(shipment: dict) -> dict:
+    """Return the shipment without what opens its live tracking page.
+
+    ``raw`` ends up in events and the recorder, where nothing that signs in
+    may go.
+    """
+    actions = shipment.get("availableActions")
+    if not isinstance(actions, dict) or "FOLLOW_MY_PARCEL" not in actions:
+        return shipment
+    entries = actions["FOLLOW_MY_PARCEL"]
+    return {
+        **shipment,
+        "availableActions": {
+            **actions,
+            "FOLLOW_MY_PARCEL": [
+                {k: v for k, v in entry.items() if k not in ("hashcode", "url")}
+                for entry in (entries if isinstance(entries, list) else [])
+                if isinstance(entry, dict)
+            ],
+        },
+    }
+
+
 def normalize_parcel(
     parcel: dict,
     *,
@@ -784,7 +814,7 @@ def normalize_parcel(
     planned_from, planned_to = planned_for_status(
         status, *planned_window(start, end, zone=zone)
     )
-    is_shop = (parcel.get("status") or {}).get("deliveryType") == "PARCELSHOP"
+    is_shop = is_parcel_shop(parcel)
     pickup = is_pickup(
         is_shop, status, (event.get("status") for event in history or [])
     )

@@ -40,6 +40,7 @@ from .countries.at.extra_fields import FIELDS as AT_FIELDS
 from .countries.at.session import DpdAtSession
 from .countries.de import async_get_all_parcels_de
 from .countries.de.session import DpdDeSession
+from .countries.general import is_parcel_shop, public_raw
 from .countries.general.extra_fields import FIELDS as GENERAL_FIELDS
 from .countries.pl import TERMINAL_STATUSES, normalize_parcel_pl
 from .countries.pl.extra_fields import FIELDS as PL_FIELDS
@@ -524,9 +525,17 @@ class DpdCoordinator(DataUpdateCoordinator[dict[str, list[dict]]]):
                 parcel["weight"] = weight
             if dimensions is not None and "dimensions" not in parcel:
                 parcel["dimensions"] = dimensions
+            # ``receiver.name`` is a person on a home delivery and the shop on
+            # a ParcelShop one, so after a reroute the cached name is unusable
+            # until the detail has been read again.
+            receiver = (
+                cached.get("receiver_name")
+                if cached.get("_parcel_shop") == is_parcel_shop(parcel)
+                else None
+            )
             return normalize_parcel(
                 parcel,
-                receiver=cached.get("receiver_name"),
+                receiver=receiver,
                 weight=weight,
                 dimensions=dimensions,
                 history=history,
@@ -945,6 +954,8 @@ class DpdCoordinator(DataUpdateCoordinator[dict[str, list[dict]]]):
         when the option is on we refetch the detail for an already-cached
         barcode whenever its ``status.description`` has moved since the last
         fetch. No extra endpoint is needed — it is the same detail call.
+        A parcel rerouted to or from a ParcelShop is refetched too, because
+        ``receiver.name`` then means something else.
         Failures are swallowed by the API client (returns ``None``); a
         failure is cached as ``{"_failed": True}`` so we do not retry on
         every refresh, but we do retry once the parcel's status moves.
@@ -971,6 +982,10 @@ class DpdCoordinator(DataUpdateCoordinator[dict[str, list[dict]]]):
                         < cached.get("_failed_at", _LONG_AGO) + _DETAIL_RETRY
                     ):
                         continue
+                elif cached.get(
+                    "_parcel_shop", is_parcel_shop(shipment)
+                ) != is_parcel_shop(shipment):
+                    pass
                 elif not include_history:
                     # Successfully fetched and history is off: the cached
                     # fields are immutable — never refetch.
@@ -985,7 +1000,15 @@ class DpdCoordinator(DataUpdateCoordinator[dict[str, list[dict]]]):
                 parcel_type=parcel_type,
             )
             if detail is None:
+                known = self._detail_cache.get(barcode) or {}
+                if "extra" in known:
+                    known["extra"] = {
+                        name: value
+                        for name, value in known["extra"].items()
+                        if name in _LASTING_DETAIL_EXTRA
+                    }
                 self._detail_cache[barcode] = {
+                    **known,
                     "_failed": True,
                     "_status_description": _description(shipment),
                     "_failed_at": dt_util.utcnow(),
@@ -1009,6 +1032,7 @@ class DpdCoordinator(DataUpdateCoordinator[dict[str, list[dict]]]):
             # Remembered so we can detect a status change and refetch the
             # growing history timeline (see _enrich_detail_cache).
             "_status_description": _description(shipment),
+            "_parcel_shop": is_parcel_shop(shipment),
         }
         # The detail lists every parcel of the shipment, this one included.
         if others := [

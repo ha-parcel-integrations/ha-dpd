@@ -450,10 +450,14 @@ delivery**, unlike the general path.
 sibling of a multi-parcel shipment costs more, see below). A **failed** call is
 cached rather than retried every poll, and is retried once the parcel's status
 moves or after an hour (`_DETAIL_RETRY`; a delivered parcel's status never
-moves): one hiccup must not mean missing data until restart.
+moves): one hiccup must not mean missing data until restart. A parcel rerouted
+to or from a ParcelShop is read again, because `receiver.name` is then the shop
+instead of a person; until that succeeds neither field is filled.
 
-The FMP delivery-window fetch is best-effort — any failure yields `None` and
-the poll continues. `planned_from` / `planned_to` reflect the FMP hour window
+The detail, FMP delivery-window and UK tracking-code calls are best-effort —
+any failure, a timeout or a non-JSON page included, yields `None` and the poll
+continues. The FMP hashcode and url sign in to live tracking, so `public_raw`
+keeps them out of `raw` and the debug log. `planned_from` / `planned_to` reflect the FMP hour window
 when present, else the calendar-day window in the parcel's local timezone.
 
 ### Multi-parcel shipments (general path, incoming)

@@ -841,6 +841,7 @@ async def test_enrich_detail_cache_populates_receiver_weight_dimensions(hass):
             "history": None,
             "extra": {},
             "_status_description": "PARCEL_HANDED",
+            "_parcel_shop": False,
         }
     }
 
@@ -943,6 +944,81 @@ async def test_enrich_detail_cache_skips_already_cached_barcodes(hass):
 
     client.async_get_parcel_detail.assert_not_called()
     assert coordinator._detail_cache["01ABC"]["receiver_name"] == "Cached Person"
+
+
+def _delivery(delivery_type: str, description: str = "PARCEL_HANDED") -> dict:
+    shipment = shipment_sample(
+        description, parcel_number="01ABC", fmp_hashcode="secret-hash"
+    )
+    shipment["status"]["deliveryType"] = delivery_type
+    return shipment
+
+
+def _reroute_client(*details: dict | None) -> MagicMock:
+    client = MagicMock()
+    client.bu = "DPD-NL"
+    client.async_fmp_delivery_window = AsyncMock(return_value=None)
+    client.async_get_parcel_detail = AsyncMock(side_effect=details)
+    return client
+
+
+async def _poll_one(coordinator, client, shipment: dict) -> dict:
+    client.async_get_parcels = AsyncMock(return_value=envelope([shipment]))
+    return (await coordinator._async_update_data())["incoming_active"][0]
+
+
+async def test_reroute_to_a_shop_reads_the_detail_again(hass):
+    client = _reroute_client(
+        {"receiver": {"name": "Jane Doe"}}, {"receiver": {"name": "Example Shop"}}
+    )
+    coordinator = DpdCoordinator(hass, client, _mock_entry())
+
+    first = await _poll_one(coordinator, client, _delivery("HOME"))
+    assert (first["receiver"], first["pickup_point"]) == ("Jane Doe", None)
+
+    for _ in range(2):
+        shop = await _poll_one(coordinator, client, _delivery("PARCELSHOP"))
+        assert (shop["receiver"], shop["pickup_point"]) == (None, "Example Shop")
+    assert client.async_get_parcel_detail.await_count == 2
+
+
+async def test_reroute_with_a_failed_detail_never_shows_the_person_as_shop(hass):
+    client = _reroute_client(
+        {
+            "receiver": {"name": "Jane Doe"},
+            "weight": 2.0,
+            "status": {"countryCode": "NL"},
+        },
+        None,
+    )
+    coordinator = DpdCoordinator(hass, client, _mock_entry())
+    await _poll_one(coordinator, client, _delivery("HOME"))
+
+    for _ in range(2):
+        shop = await _poll_one(coordinator, client, _delivery("PARCELSHOP"))
+        assert (shop["receiver"], shop["pickup_point"]) == (None, None)
+        assert shop["weight"] == 2.0
+    # The failure waits for its retry moment like any other.
+    assert client.async_get_parcel_detail.await_count == 2
+
+
+async def test_live_tracking_sign_in_is_used_but_not_published(hass, caplog):
+    client = _reroute_client({})
+    coordinator = DpdCoordinator(hass, client, _mock_entry())
+    shipment = _delivery("HOME", "PARCEL_OUT_FOR_DELIVERY")
+    shipment["availableActions"]["FOLLOW_MY_PARCEL"][0].update(
+        url="https://example.com/secret-hash", state="ENABLED"
+    )
+
+    with caplog.at_level("DEBUG", logger="custom_components.dpd"):
+        parcel = await _poll_one(coordinator, client, shipment)
+
+    client.async_fmp_delivery_window.assert_awaited_once_with("secret-hash")
+    assert parcel["raw"]["availableActions"] == {
+        "FOLLOW_MY_PARCEL": [{"state": "ENABLED"}]
+    }
+    assert "raw parcels payload" in caplog.text
+    assert "secret-hash" not in caplog.text
 
 
 # ---------------------------------------------------------------------------
