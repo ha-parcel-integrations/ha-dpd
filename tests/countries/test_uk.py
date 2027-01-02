@@ -150,7 +150,7 @@ def test_a_type_that_says_nothing_settles_on_the_bucket():
 def test_an_unknown_type_falls_back_to_the_newest_mappable_event(caplog):
     history = [
         {"timestamp": "t1", "status": ParcelStatus.OUT_FOR_DELIVERY},
-        {"timestamp": "t2", "status": ParcelStatus.UNKNOWN},
+        {"timestamp": "t2", "status": None},
     ]
     parcel = _active(parcelStatusType=91)
     with caplog.at_level(logging.WARNING):
@@ -372,7 +372,7 @@ def test_history_is_sorted_capped_and_keeps_the_code_not_the_sentence():
     assert build_history_uk(events, max_events=1) == history[-1:]
 
 
-def test_an_unmapped_event_is_unknown_and_reported_by_its_code_once(caplog):
+def test_an_unmapped_event_has_no_status_and_reported_by_its_code_once(caplog):
     event = {
         "eventCode": 77,
         "eventDate": "2026-07-01 08:00:00",
@@ -381,7 +381,7 @@ def test_an_unmapped_event_is_unknown_and_reported_by_its_code_once(caplog):
     with caplog.at_level(logging.WARNING):
         history = build_history_uk([event, dict(event)])
 
-    assert history[0]["status"] is ParcelStatus.UNKNOWN
+    assert history[0]["status"] is None
     assert history[0]["raw_status"] == "77"
     assert caplog.text.count("Unrecognised DPD UK parcel event") == 1
     assert "eventCode=77" in caplog.text

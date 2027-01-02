@@ -217,7 +217,8 @@ DPD_PL_REDIRECT_URI = "https://dpdsso.dpd.com.pl/landing-page?messageType=active
 DPD_AT_BASE_URL = "https://www.mydpd.at"
 DPD_AT_API_URL = f"{DPD_AT_BASE_URL}/jws.php"
 # Austria's own app is a WebView around this same site, so this is what the
-# portal is reached with.
+# portal is reached with. Login also answers a plain user-agent (2027-01-02);
+# whether the inbox does has not been tried.
 # suite: allow browser user-agent (the Austrian portal is a WebView around the website)
 DPD_AT_USER_AGENT = (
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "

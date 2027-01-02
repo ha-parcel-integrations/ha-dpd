@@ -367,7 +367,16 @@ def map_parcel_status_at(parcel: dict[str, Any]) -> ParcelStatus:
         _ISSUE_URL,
         stage,
     )
-    return ParcelStatus.UNKNOWN
+    return _newest_named_status(lifecycle) or ParcelStatus.UNKNOWN
+
+
+def _newest_named_status(lifecycle: dict[str, Any]) -> ParcelStatus | None:
+    """Return the status of the newest dated entry whose name maps."""
+    named = _newest_entry(
+        [entry for entry in _entries(lifecycle) if _entry_status_name(entry)]
+    )
+    name = _entry_status_name(named)
+    return _STATE_NAME_MAP[name] if name else None
 
 
 def build_history_at(
@@ -377,7 +386,7 @@ def build_history_at(
 
     ``raw_status`` is the entry's stable identifier rather than the localised
     text beside it, so ``status`` is a real mapped value. An unmapped or
-    absent identifier falls to ``ParcelStatus.UNKNOWN`` and is reported once.
+    absent identifier has status ``None``; an unmapped one is reported once.
     Sorted oldest to newest and capped to ``max_events``.
     """
     dated: list[tuple[str, dict[str, Any]]] = []
@@ -392,7 +401,7 @@ def build_history_at(
                 timestamp,
                 {
                     "timestamp": timestamp,
-                    "status": (_STATE_NAME_MAP[name] if name else ParcelStatus.UNKNOWN),
+                    "status": _STATE_NAME_MAP[name] if name else None,
                     "raw_status": raw_name if isinstance(raw_name, str) else None,
                 },
             )
@@ -512,12 +521,19 @@ def _delivery_window(
 def _delivered_at(lifecycle: dict[str, Any]) -> str | None:
     """Resolve the delivery timestamp.
 
-    Prefers the newest scan entry over ``deliver_date``: Germany's
-    equivalent top-level field turned out to be unusable for this, so the
-    scan — which is dated by the carrier's own event — wins where both are
-    present.
+    Prefers the delivery scan over ``deliver_date``: Germany's equivalent
+    top-level field turned out to be unusable for this, so the scan — which is
+    dated by the carrier's own event — wins where both are present. Any other
+    scan, even a newer one, says nothing about the delivery.
     """
-    newest = _newest_entry(_entries(lifecycle))
+    newest = _newest_entry(
+        [
+            entry
+            for entry in _entries(lifecycle)
+            if (name := _entry_status_name(entry))
+            and _STATE_NAME_MAP[name] is ParcelStatus.DELIVERED
+        ]
+    )
     if newest is not None and (stamp := _timestamp(newest.get("datetime"))):
         return stamp
     deliver_date = lifecycle.get("deliver_date")

@@ -224,7 +224,7 @@ def build_history_uk(
                 timestamp,
                 {
                     "timestamp": timestamp,
-                    "status": status or ParcelStatus.UNKNOWN,
+                    "status": status,
                     "raw_status": None if code is None else str(code),
                 },
             )
@@ -260,7 +260,7 @@ def map_parcel_status_uk(
     if worded is not None:
         return worded
     for entry in reversed(history or []):
-        if entry["status"] is not ParcelStatus.UNKNOWN:
+        if entry["status"] is not None:
             return entry["status"]
     if inactive and not undelivered:
         return ParcelStatus.DELIVERED

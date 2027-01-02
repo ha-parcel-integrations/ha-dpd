@@ -10,6 +10,7 @@ entry persists, never the JWT.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 from typing import Any
 
@@ -49,6 +50,7 @@ class DpdAtSession:
         self._jwt: str | None = None
         self._login_lock = asyncio.Lock()
         self._primed = False
+        self._inbox_warned: set[str] = set()
 
     async def async_login(self) -> None:
         """Exchange the user's credentials for a portal JWT."""
@@ -75,7 +77,7 @@ class DpdAtSession:
             ) as response:
                 await response.read()
                 _LOGGER.debug("DPD Austria portal primed (HTTP %s)", response.status)
-        except aiohttp.ClientError as err:
+        except (aiohttp.ClientError, TimeoutError) as err:
             _LOGGER.debug("DPD Austria portal could not be primed: %s", err)
 
     async def _async_login_locked(self) -> None:
@@ -134,7 +136,10 @@ class DpdAtSession:
             # same transient path as 429.
             if response.status >= 300:
                 raise DpdApiError(response.status)
-            body = await response.json(content_type=None)
+            body: Any = None
+            # ValueError is an error page instead of the portal's JSON.
+            with contextlib.suppress(ValueError):
+                body = await response.json(content_type=None)
 
         if not isinstance(body, dict):
             raise DpdApiError(response.status)
@@ -223,18 +228,43 @@ class DpdAtSession:
         ``{"data": [parcel, ...], "max": <total>}``; only ``data`` is read,
         and ``max`` is left to the portal's own pagination, which this
         read-only integration does not drive.
+
+        A direction that holds something else than parcels is an error: read
+        as empty, it would make every parcel vanish silently. One absent
+        direction is only reported.
         """
         body = await self._async_authorized("parcel/loadList", [None, None, None])
         data = body.get("data")
         if not isinstance(data, dict):
             raise DpdApiError(200)
         inbox: dict[str, list[dict[str, Any]]] = {}
+        unusable = not any(direction in data for direction in _DIRECTIONS)
         for direction in _DIRECTIONS:
-            bucket = data.get(direction)
-            parcels = bucket.get("data") if isinstance(bucket, dict) else None
-            inbox[direction] = (
-                [item for item in parcels if isinstance(item, dict)]
-                if isinstance(parcels, list)
-                else []
-            )
+            # PHP writes an empty object as ``[]``.
+            bucket = data.get(direction) or {"data": []}
+            parcels = bucket.get("data") if isinstance(bucket, dict) else bucket
+            if isinstance(bucket, dict) and "data" in bucket and parcels is None:
+                parcels = []
+            if direction not in data or not isinstance(parcels, list):
+                self._warn_inbox(direction, data, bucket)
+            if not isinstance(parcels, list):
+                unusable = True
+                parcels = []
+            inbox[direction] = [item for item in parcels if isinstance(item, dict)]
+        if unusable:
+            raise DpdApiError(200)
         return inbox
+
+    def _warn_inbox(self, direction: str, data: dict[str, Any], bucket: Any) -> None:
+        """Report an unexpected inbox once per direction, by key names only."""
+        if direction in self._inbox_warned:
+            return
+        self._inbox_warned.add(direction)
+        _LOGGER.warning(
+            "DPD Austria returned an unexpected parcel list — report it at %s "
+            "(keys=%s, %s=%s)",
+            _ISSUE_URL,
+            sorted(data),
+            direction,
+            sorted(bucket) if isinstance(bucket, dict) else type(bucket).__name__,
+        )

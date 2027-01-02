@@ -251,8 +251,31 @@ def test_normalize_maps_canonical_fields_and_keeps_the_full_raw_record():
     assert result["raw"] == raw
 
 
-def test_a_delivered_parcel_takes_its_timestamp_from_the_newest_scan():
-    result = normalize_parcel_at(_parcel(5))
+def test_an_unknown_stage_falls_back_to_the_newest_named_entry(caplog):
+    parcel = _parcel(
+        9,
+        entries=[
+            _entry("20261010100000", name="TELEPORTED"),
+            _entry("20261008100000", name="ON_THE_WAY"),
+            _entry("20261009100000", name="IN_DELIVERY"),
+        ],
+    )
+    assert map_parcel_status_at(parcel) is ParcelStatus.OUT_FOR_DELIVERY
+
+
+def test_a_later_scan_is_not_the_delivery():
+    later = _entry("20261012080000", name="TELEPORTED")
+    parcel = _parcel(5, entries=[_entry(), later])
+    assert normalize_parcel_at(parcel)["delivered_at"] == _STAMP_ISO
+
+    parcel = _parcel(
+        5, entries=[later], deliver_date={"date": "09.10.2026", "time": "1405"}
+    )
+    assert normalize_parcel_at(parcel)["delivered_at"] == _STAMP_ISO
+
+
+def test_a_delivered_parcel_takes_its_timestamp_from_the_delivery_scan():
+    result = normalize_parcel_at(_parcel(5, entries=[_entry()]))
     assert result["delivered"] is True
     assert result["delivered_at"] == _STAMP_ISO
 
@@ -375,7 +398,7 @@ def test_history_is_capped_to_the_most_recent_events():
 def test_a_history_entry_without_a_name_never_guesses_from_its_prose():
     """The localised ``text`` is never a mapping key."""
     history = build_history_at([_entry(name=None, text="Zugestellt")])
-    assert history[0]["status"] is ParcelStatus.UNKNOWN
+    assert history[0]["status"] is None
     assert history[0]["raw_status"] is None
 
 
@@ -439,9 +462,7 @@ def test_an_entry_state_given_as_a_string_is_ignored_without_warning(caplog):
     """The renderer reads ``state.text``; a bare string is simply unusable."""
     parcel = _parcel(2, entries=[{"datetime": _STAMP, "state": "Unterwegs"}])
     history = normalize_parcel_at(parcel, include_history=True)["history"]
-    assert history == [
-        {"timestamp": _STAMP_ISO, "status": ParcelStatus.UNKNOWN, "raw_status": None}
-    ]
+    assert history == [{"timestamp": _STAMP_ISO, "status": None, "raw_status": None}]
     assert "entries[].state" not in caplog.text
 
 
@@ -683,7 +704,7 @@ def test_an_unmapped_status_name_is_reported_once_and_falls_back(caplog):
     assert "TELEPORTED" in caplog.text
 
     history = normalize_parcel_at(parcel, include_history=True)["history"]
-    assert history[0]["status"] is ParcelStatus.UNKNOWN
+    assert history[0]["status"] is None
     assert history[0]["raw_status"] == "TELEPORTED"
 
 

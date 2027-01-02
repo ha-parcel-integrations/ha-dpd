@@ -262,11 +262,43 @@ async def test_non_dict_entries_inside_a_direction_are_dropped():
     assert (await at.async_get_parcels())["inc"] == [{"parcelno": "1"}]
 
 
-async def test_a_direction_of_the_wrong_shape_becomes_an_empty_list():
-    session = _mock_session(_login_ok(), _ok({"inc": "nope", "send": {"data": "nope"}}))
+@pytest.mark.parametrize(
+    "data",
+    [
+        {"inc": "nope", "send": {"data": []}, "ret": {"data": []}},
+        {"inc": {"data": "nope"}, "send": {"data": []}, "ret": {"data": []}},
+        {"inc": {"items": []}, "send": {"data": []}, "ret": {"data": []}},
+        {"incoming": {"data": []}},
+    ],
+)
+async def test_an_inbox_of_another_shape_is_an_error_reported_once(data, caplog):
+    session = _mock_session(_login_ok(), _ok(data), _ok(data))
+    at = DpdAtSession(session, "user@example.test", "secret")
+    await at.async_login()
+    for _ in range(2):
+        with pytest.raises(DpdApiError):
+            await at.async_get_parcels()
+    assert caplog.text.count("parcel list — report it") in (1, 3)
+    assert caplog.text.count(" inc=") == 1
+
+
+async def test_an_empty_direction_in_any_spelling_is_empty(caplog):
+    session = _mock_session(
+        _login_ok(), _ok({"inc": [], "send": None, "ret": {"data": None}})
+    )
     at = DpdAtSession(session, "user@example.test", "secret")
     await at.async_login()
     assert await at.async_get_parcels() == {"inc": [], "send": [], "ret": []}
+    assert "unexpected parcel list" not in caplog.text
+
+
+async def test_an_error_page_is_an_api_error():
+    page = _mock_response(200, None)
+    page.json = AsyncMock(side_effect=ValueError("html"))
+    with pytest.raises(DpdApiError):
+        await DpdAtSession(
+            _mock_session(page), "user@example.test", "secret"
+        ).async_login()
 
 
 async def test_an_inbox_without_a_data_object_is_an_api_error():
@@ -327,11 +359,12 @@ async def test_the_portal_is_primed_once_before_the_first_login():
     assert session.get.call_count == 1
 
 
-async def test_a_portal_that_cannot_be_primed_still_attempts_the_login():
+@pytest.mark.parametrize("error", [aiohttp.ClientError("boom"), TimeoutError()])
+async def test_a_portal_that_cannot_be_primed_still_attempts_the_login(error):
     """A changed landing page must not break setup by itself."""
 
     session = _mock_session(_login_ok(), _inbox())
-    session.get = MagicMock(side_effect=aiohttp.ClientError("boom"))
+    session.get = MagicMock(side_effect=error)
     at = DpdAtSession(session, "user@example.test", "secret")
     await at.async_login()
     assert (await at.async_get_parcels())["inc"] == []
@@ -404,7 +437,7 @@ async def test_a_non_string_token_does_not_replace_a_working_one():
         _login_ok(),
         _mock_response(
             200,
-            {"token": None, "data": {"state": "success", "data": {}}},
+            {"token": None, "data": {"state": "success", "data": {"inc": []}}},
         ),
     )
     at = DpdAtSession(session, "user@example.test", "secret")
