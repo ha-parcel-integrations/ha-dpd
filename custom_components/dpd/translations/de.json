@@ -243,5 +243,11 @@
     "update_contents_entry_required": {
       "message": "Kein Konto kennt diesen Code. Wähle das Konto, für das er gespeichert werden soll."
     }
+  },
+  "issues": {
+    "raw_usage": {
+      "title": "DPD: von raw zu extra wechseln",
+      "description": "Das Attribut `raw` der DPD-Pakete wird in einer späteren Hauptversion entfernt. Diese Automatisierungen und Skripte scheinen es zu verwenden:\n\n{items}\n\nNutze stattdessen ein normales Attribut oder das neue Attribut `extra`. Diese Meldung verschwindet, sobald keines davon mehr `raw` liest."
+    }
   }
 }

@@ -243,5 +243,11 @@
     "update_contents_entry_required": {
       "message": "Geen enkel account kent deze code. Kies het account waarvoor je dit wilt opslaan."
     }
+  },
+  "issues": {
+    "raw_usage": {
+      "title": "DPD: stap over van raw naar extra",
+      "description": "Het attribuut `raw` van DPD-pakketten verdwijnt in een latere hoofdversie. Deze automatiseringen en scripts lijken het te gebruiken:\n\n{items}\n\nGebruik in plaats daarvan een gewoon attribuut of het nieuwe attribuut `extra`. Deze melding verdwijnt zodra geen ervan `raw` nog gebruikt."
+    }
   }
 }

@@ -305,6 +305,12 @@ cached detail answer; once the status has moved only the lasting ones
 and the shared names are in
 [`EXTRA_FIELDS.md`](https://github.com/ha-parcel-integrations/.github/blob/main/EXTRA_FIELDS.md).
 
+**`raw_usage.py` is temporary**: a repair issue for automations and scripts that
+seem to read `raw`. It searches their text, so it can miss one or name one too
+many. It only runs once Home Assistant has started, and the issue is cleared
+when the last entry is *removed*, not unloaded: deleting an issue also forgets
+that the user ignored it. Remove it together with `raw`.
+
 **Keep `docs/api-fields.md` and `docs/api-fields/` current, in the same
 commit**, when the carrier sends a field or value we did not know, a field moves
 between the two sets or gets another name, the integration starts or stops using

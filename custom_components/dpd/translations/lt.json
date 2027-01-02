@@ -243,5 +243,11 @@
     "update_contents_entry_required": {
       "message": "Nė viena paskyra nežino šio kodo. Pasirinkite paskyrą, kuriai jį išsaugoti."
     }
+  },
+  "issues": {
+    "raw_usage": {
+      "title": "DPD: pereikite nuo raw prie extra",
+      "description": "DPD siuntų atributas `raw` bus pašalintas vėlesnėje pagrindinėje versijoje. Panašu, kad jį skaito šios automatizacijos ir scenarijai:\n\n{items}\n\nVietoj jo naudokite įprastą atributą arba naują atributą `extra`. Šis pranešimas dings, kai nė vienas iš jų nebeskaitys `raw`."
+    }
   }
 }

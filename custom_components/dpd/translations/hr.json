@@ -243,5 +243,11 @@
     "update_contents_entry_required": {
       "message": "Nijedan račun ne poznaje ovaj kod. Odaberite račun za koji ga želite spremiti."
     }
+  },
+  "issues": {
+    "raw_usage": {
+      "title": "DPD: prijeđite s raw na extra",
+      "description": "Atribut `raw` DPD paketa bit će uklonjen u nekoj od sljedećih glavnih verzija. Čini se da ga čitaju ove automatizacije i skripte:\n\n{items}\n\nUmjesto njega upotrijebite običan atribut ili novi atribut `extra`. Ova poruka nestaje kad nijedna od njih više ne čita `raw`."
+    }
   }
 }

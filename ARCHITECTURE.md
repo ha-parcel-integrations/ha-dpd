@@ -19,6 +19,7 @@ custom_components/dpd/
 ├── const.py             domain, BUSINESS_UNITS, overrides, ParcelStatus, CAPABILITIES_BY_VARIANT
 ├── coordinator.py       fetch dispatch, caches, filtering, event firing
 ├── parcels.py           shared pure helpers (filters, sort) — no I/O, no HA objects
+├── raw_usage.py         temporary repair issue for automations that read raw
 ├── config_flow.py       user/reauth/options flows, BU + country routing
 ├── sensor.py            summary, per-parcel, ParcelShop and diagnostic sensors
 ├── button.py            refresh button

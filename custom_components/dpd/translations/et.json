@@ -243,5 +243,11 @@
     "update_contents_entry_required": {
       "message": "Ükski konto ei tunne seda koodi. Vali konto, mille jaoks see salvestada."
     }
+  },
+  "issues": {
+    "raw_usage": {
+      "title": "DPD: minge raw asemel üle extra atribuudile",
+      "description": "DPD pakkide atribuut `raw` eemaldatakse mõnes hilisemas põhiversioonis. Tundub, et seda loevad järgmised automatiseeringud ja skriptid:\n\n{items}\n\nKasutage selle asemel tavalist atribuuti või uut atribuuti `extra`. See teade kaob, kui ükski neist ei loe enam atribuuti `raw`."
+    }
   }
 }

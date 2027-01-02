@@ -43,6 +43,7 @@ from .countries.de.page import DpdPageError
 from .countries.de.session import DpdDeSession
 from .countries.pl.session import DpdPlSession
 from .countries.uk.session import DpdUkSession
+from .raw_usage import async_clear_raw_usage, async_watch_raw_usage
 from .services import async_setup_services
 
 _LOGGER = logging.getLogger(__name__)
@@ -210,6 +211,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: DpdConfigEntry) -> bool:
     )
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    async_watch_raw_usage(hass, entry, coordinator)
     return True
 
 
@@ -221,3 +223,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: DpdConfigEntry) -> bool
 async def async_remove_entry(hass: HomeAssistant, entry: DpdConfigEntry) -> None:
     """Delete the contents the user set for the removed entry."""
     await ContentsStore(hass, entry.entry_id).async_remove()
+    if not any(
+        other.entry_id != entry.entry_id
+        for other in hass.config_entries.async_entries(DOMAIN)
+    ):
+        async_clear_raw_usage(hass)

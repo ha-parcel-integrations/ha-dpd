@@ -243,5 +243,11 @@
     "update_contents_entry_required": {
       "message": "Egyik fiók sem ismeri ezt a kódot. Válaszd ki a fiókot, amelyhez menteni szeretnéd."
     }
+  },
+  "issues": {
+    "raw_usage": {
+      "title": "DPD: váltson a raw helyett az extra attribútumra",
+      "description": "A DPD csomagok `raw` attribútuma egy későbbi főverzióban megszűnik. Úgy tűnik, ezek az automatizálások és szkriptek olvassák:\n\n{items}\n\nHasználjon helyette egy szokásos attribútumot vagy az új `extra` attribútumot. Ez az üzenet eltűnik, amint egyikük sem olvassa már a `raw` attribútumot."
+    }
   }
 }

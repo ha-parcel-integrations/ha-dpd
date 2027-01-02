@@ -243,5 +243,11 @@
     "update_contents_entry_required": {
       "message": "Ninguna cuenta conoce este código. Elige la cuenta para la que guardarlo."
     }
+  },
+  "issues": {
+    "raw_usage": {
+      "title": "DPD: pasa de raw a extra",
+      "description": "El atributo `raw` de los paquetes de DPD se eliminará en una futura versión principal. Estas automatizaciones y scripts parecen usarlo:\n\n{items}\n\nUsa en su lugar un atributo normal o el nuevo atributo `extra`. Este aviso desaparece cuando ninguno de ellos lea ya `raw`."
+    }
   }
 }

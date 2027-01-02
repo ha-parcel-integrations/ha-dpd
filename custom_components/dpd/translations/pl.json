@@ -243,5 +243,11 @@
     "update_contents_entry_required": {
       "message": "Żadne konto nie zna tego kodu. Wybierz konto, dla którego go zapisać."
     }
+  },
+  "issues": {
+    "raw_usage": {
+      "title": "DPD: przejdź z raw na extra",
+      "description": "Atrybut `raw` przesyłek DPD zostanie usunięty w jednej z kolejnych głównych wersji. Wygląda na to, że te automatyzacje i skrypty z niego korzystają:\n\n{items}\n\nUżyj zamiast niego zwykłego atrybutu lub nowego atrybutu `extra`. Ten komunikat zniknie, gdy żaden z nich nie będzie już odczytywać `raw`."
+    }
   }
 }

@@ -243,5 +243,11 @@
     "update_contents_entry_required": {
       "message": "Aucun compte ne connaît ce code. Choisissez le compte pour lequel l'enregistrer."
     }
+  },
+  "issues": {
+    "raw_usage": {
+      "title": "DPD : passez de raw à extra",
+      "description": "L'attribut `raw` des colis DPD sera supprimé dans une prochaine version majeure. Ces automatisations et scripts semblent l'utiliser :\n\n{items}\n\nUtilisez plutôt un attribut ordinaire ou le nouvel attribut `extra`. Ce message disparaît dès que plus aucun d'entre eux ne lit `raw`."
+    }
   }
 }

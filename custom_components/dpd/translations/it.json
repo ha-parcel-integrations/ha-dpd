@@ -243,5 +243,11 @@
     "update_contents_entry_required": {
       "message": "Nessun account conosce questo codice. Scegli l'account per cui salvarlo."
     }
+  },
+  "issues": {
+    "raw_usage": {
+      "title": "DPD: passa da raw a extra",
+      "description": "L'attributo `raw` dei pacchi DPD verrà rimosso in una futura versione principale. Queste automazioni e questi script sembrano usarlo:\n\n{items}\n\nUsa invece un attributo normale o il nuovo attributo `extra`. Questo messaggio scompare quando nessuno di essi legge più `raw`."
+    }
   }
 }

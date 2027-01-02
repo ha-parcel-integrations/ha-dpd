@@ -243,5 +243,11 @@
     "update_contents_entry_required": {
       "message": "Tento kód nezná žádný účet. Vyberte účet, pro který ho uložit."
     }
+  },
+  "issues": {
+    "raw_usage": {
+      "title": "DPD: přejděte z raw na extra",
+      "description": "Atribut `raw` u zásilek DPD bude v některé z příštích hlavních verzí odstraněn. Zdá se, že ho čtou tyto automatizace a skripty:\n\n{items}\n\nPoužijte místo něj běžný atribut nebo nový atribut `extra`. Tato zpráva zmizí, jakmile žádný z nich nebude `raw` číst."
+    }
   }
 }

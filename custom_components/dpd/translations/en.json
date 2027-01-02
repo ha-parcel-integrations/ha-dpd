@@ -243,5 +243,11 @@
     "update_contents_entry_required": {
       "message": "No account lists this code. Choose the account to store it for."
     }
+  },
+  "issues": {
+    "raw_usage": {
+      "title": "DPD: move from raw to extra",
+      "description": "The `raw` attribute of DPD parcels will be removed in a later major version. These automations and scripts seem to read it:\n\n{items}\n\nUse a normal attribute or the new `extra` attribute instead. This message disappears once none of them reads `raw` anymore."
+    }
   }
 }

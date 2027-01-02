@@ -243,5 +243,11 @@
     "update_contents_entry_required": {
       "message": "Nenhuma conta conhece este código. Escolha a conta para a qual o guardar."
     }
+  },
+  "issues": {
+    "raw_usage": {
+      "title": "DPD: mude de raw para extra",
+      "description": "O atributo `raw` das encomendas DPD será removido numa futura versão principal. Estas automatizações e scripts parecem utilizá-lo:\n\n{items}\n\nUtilize antes um atributo normal ou o novo atributo `extra`. Esta mensagem desaparece quando nenhum deles voltar a ler `raw`."
+    }
   }
 }

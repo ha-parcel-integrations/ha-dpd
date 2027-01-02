@@ -243,5 +243,11 @@
     "update_contents_entry_required": {
       "message": "Neviens konts nepazīst šo kodu. Izvēlieties kontu, kuram to saglabāt."
     }
+  },
+  "issues": {
+    "raw_usage": {
+      "title": "DPD: pārejiet no raw uz extra",
+      "description": "DPD sūtījumu atribūts `raw` kādā no nākamajām galvenajām versijām tiks noņemts. Šķiet, ka to lasa šīs automatizācijas un skripti:\n\n{items}\n\nTā vietā izmantojiet parastu atribūtu vai jauno atribūtu `extra`. Šis ziņojums pazudīs, kad neviens no tiem vairs nelasīs `raw`."
+    }
   }
 }
