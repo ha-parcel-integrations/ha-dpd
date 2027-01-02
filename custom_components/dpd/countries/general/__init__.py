@@ -772,8 +772,8 @@ def normalize_parcel(
     :func:`shipment_planned_window` (FMP window first, then the top-level
     ``deliveryTime{From,To}`` pair, finally the all-day fallback), and
     cleared for delivered parcels where ``delivered_at`` carries the
-    actual moment instead. The raw DPD payload is passed through under
-    ``raw`` without modification.
+    actual moment instead. ``raw`` is the DPD payload without the live
+    tracking sign-in (:func:`public_raw`).
 
     ``receiver``, ``weight`` and ``dimensions`` come from the per-parcel
     detail endpoint — the list endpoint doesn't carry them, so the
@@ -840,7 +840,7 @@ def normalize_parcel(
         "weight": weight,
         "dimensions": dimensions,
         "history": history,
-        "raw": parcel,
+        "raw": public_raw(parcel),
         "extra": {**(detail_extra or {}), **FIELDS.build_extra(parcel)},
     }
 

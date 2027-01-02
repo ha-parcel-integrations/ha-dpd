@@ -27,7 +27,7 @@ def _parcel(status: str = "HANDED_OVER_FOR_DELIVERY") -> dict:
     }
 
 
-def test_normalize_maps_canonical_fields_and_keeps_the_full_raw_response():
+def test_normalize_maps_canonical_fields_and_keeps_raw_without_action_tokens():
     parcel = normalize_parcel_pl(_parcel())
     assert parcel["carrier"] == "DPD Polska"
     assert parcel["barcode"] == "12345678901234"
@@ -36,7 +36,10 @@ def test_normalize_maps_canonical_fields_and_keeps_the_full_raw_response():
     assert parcel["planned_from"] == "2026-09-10T00:00:00+02:00"
     assert parcel["planned_to"] == "2026-09-10T23:59:59+02:00"
     assert parcel["history"] is None
-    assert parcel["raw"] == _parcel()
+    assert parcel["raw"] == {
+        **_parcel(),
+        "user_actions": [{"code": "MANAGE_PACKAGE"}],
+    }
 
 
 @pytest.mark.parametrize(

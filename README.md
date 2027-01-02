@@ -248,7 +248,7 @@ Every parcel exposed on a sensor attribute uses a carrier-agnostic shape:
 | `weight` | float \| null | Parcel weight in kilograms |
 | `dimensions` | dict \| null | Parcel dimensions in centimeters: `{length, width, height, text}` where `text` is a pre-formatted `"L x W x H cm"` string |
 | `history` | list \| null | Ordered status timeline (oldest → newest), each entry `{timestamp, status, raw_status}`, capped to the most recent 20. `null` unless the **Parcel history** option is enabled — see [Options](#options). |
-| `raw` | dict | The original DPD API payload (for the other boxes of a multi-box shipment: the parcel-list fields, taken from their own detail). Will be removed in a later major version |
+| `raw` | dict | The original DPD API payload without codes that sign in to something (for the other boxes of a multi-box shipment: the parcel-list fields, taken from their own detail). Will be removed in a later major version |
 | `extra` | dict | Other useful fields from DPD, such as the country the parcel was sent from or the number of parcels in the shipment; which ones depends on your country. `{}` when there are none. [API fields](docs/api-fields.md) lists every field and what we do with it. Kept out of the recorder database |
 
 `raw` will be removed in a later major version, so move your dashboards and
@@ -380,20 +380,22 @@ Third-party cards that work with this integration's sensors:
 
 ## Debugging
 
-To capture the raw DPD API response (useful when reporting a bug or helping map the shipment object structure), enable debug logging for the integration:
+When you report a bug or help map a new status, attach the diagnostics file:
+**Settings → Devices & Services → DPD → ⋮ → Download diagnostics**. It holds
+what DPD sent for your parcels, with parcel numbers, names, addresses and
+sign-in codes removed.
 
-1. Add this to your `configuration.yaml`:
-   ```yaml
-   logger:
-     default: warning
-     logs:
-       custom_components.dpd: debug
-   ```
-2. Restart Home Assistant.
-3. Wait for the next poll cycle (or reload the integration from **Settings → Devices & Services → DPD → ⋮ → Reload**).
-4. Open **Settings → System → Logs**, filter for `dpd`, and copy the `DPD raw parcels payload: ...` line into your bug report or message to the maintainer.
+To see more of what the integration does, enable debug logging for it:
 
-The raw payload is only logged when there is at least one incoming or outgoing shipment.
+```yaml
+logger:
+  default: warning
+  logs:
+    custom_components.dpd: debug
+```
+
+The debug log holds your parcel numbers and sender names, so remove those before
+you paste lines in a public issue.
 
 ## Troubleshooting
 

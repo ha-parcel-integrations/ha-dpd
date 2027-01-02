@@ -207,7 +207,7 @@ def test_nothing_to_publish_is_an_empty_dict():
 @pytest.mark.parametrize(
     ("record", "normalize"),
     [
-        (shipment_sample(fmp_hashcode="x"), normalize_parcel),
+        (shipment_sample(), normalize_parcel),
         (_at_record(), normalize_parcel_at),
         (_pl_record(), normalize_parcel_pl),
     ],

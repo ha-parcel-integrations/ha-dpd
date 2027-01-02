@@ -502,7 +502,13 @@ class DpdCoordinator(DataUpdateCoordinator[dict[str, list[dict]]]):
             len(outgoing_delivered),
         )
         if incoming or outgoing:
-            _LOGGER.debug("DPD raw parcels payload: %s", payload)
+            _LOGGER.debug(
+                "DPD raw parcels payload: %s",
+                {
+                    "incomingShipments": [public_raw(s) for s in incoming],
+                    "sendingShipments": [public_raw(s) for s in outgoing],
+                },
+            )
 
         def _normalize(parcel: dict) -> dict:
             cached = self._detail_cache.get(parcel.get("parcelNumber") or "") or {}

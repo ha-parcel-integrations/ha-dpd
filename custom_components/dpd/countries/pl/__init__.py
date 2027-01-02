@@ -212,6 +212,6 @@ def normalize_parcel_pl(
         "weight": None,
         "dimensions": None,
         "history": history,
-        "raw": parcel,
+        "raw": _public_raw(parcel),
         "extra": FIELDS.build_extra(parcel),
     }

@@ -303,3 +303,28 @@ async def test_diagnostics_redacts_the_contents_of_a_uk_parcel():
     entry.data["country"] = "UK"
     result = await async_get_config_entry_diagnostics(MagicMock(), entry)
     assert result["incoming_active"][0]["contents"] == REDACTED
+
+
+@pytest.mark.asyncio
+async def test_diagnostics_redacts_canonical_identifiers_and_names():
+    entry = _entry_with_runtime_data(
+        incoming_active=[
+            {
+                "barcode": "01668235086385",
+                "url": "https://example.com/?parcelNumber=01668235086385",
+                "pickup_point": "Example Shop",
+                "raw": {
+                    "courier_name": "Jan",
+                    "availableActions": {"FOLLOW_MY_PARCEL": [{"hashcode": "x"}]},
+                },
+            }
+        ],
+    )
+    result = await async_get_config_entry_diagnostics(MagicMock(), entry)
+    parcel = result["incoming_active"][0]
+    assert parcel["barcode"] == REDACTED
+    assert parcel["url"] == REDACTED
+    assert parcel["pickup_point"] == REDACTED
+    assert parcel["raw"]["courier_name"] == REDACTED
+    action = parcel["raw"]["availableActions"]["FOLLOW_MY_PARCEL"][0]
+    assert action["hashcode"] == REDACTED
