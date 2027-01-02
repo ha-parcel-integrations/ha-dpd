@@ -238,15 +238,15 @@ the `history` attribute.
 
 | Field | Type | In `extra` as | Used by the integration for | Why |
 |---|---|---|---|---|
-| `parcelEvents[].time` | string | no | `history` | Already in `history` |
-| `parcelEvents[].date` | string | no | `history` | Already in `history` |
+| `parcelEvents[].time` | string | no | `history`, `delivered_at` | Already in `history` |
+| `parcelEvents[].date` | string | no | `history`, `delivered_at` | Already in `history` |
 | `parcelEvents[].translation` | not confirmed | no | – | No known use outside the carrier |
 | `parcelEvents[].country` | string | no | – | No known use outside the carrier |
 | `parcelEvents[].buShortName` | string | no | – | No known use outside the carrier |
 | `parcelEvents[].depotCountry` | string | no | – | No known use outside the carrier |
 | `parcelEvents[].pudoType` | not confirmed | no | – | No known use outside the carrier |
 | `parcelEvents[].city` | string | no | – | No known use outside the carrier |
-| `parcelEvents[].eventType` | string | no | `history` | Already in `history` |
+| `parcelEvents[].eventType` | string | no | `status`, `pickup`, `history` | Already in `status` |
 | `parcelEvents[].eventTypeText` | string | no | `history` | Already in `history` |
 | `parcelEvents[].pudoId` | not confirmed | no | – | No known use outside the carrier |
 | `parcelEvents[].podUrl` | not confirmed | no | – | Opens without signing in |

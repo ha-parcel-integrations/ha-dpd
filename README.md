@@ -47,7 +47,7 @@ this integration answers to both names there.
 - Automatic lifecycle management — per-parcel sensors are created and removed as parcels move through delivery
 - Re-authentication support
 - A `dpd.track_parcel` action that adds a parcel to your myDPD account by its number
-- Country (business unit) selection during setup — Netherlands plus 14 other countries on DPD's shared myDPD backend (Argentina, Belgium, Croatia, Czech Republic, Estonia, France, Hungary, Italy, Latvia, Lithuania, Luxembourg, Portugal, Slovakia, Slovenia), the UK (riding on the same NL backend), and Germany, Poland, Austria and the UK MyDPD app (each its own separate backend), more to come
+- Country (business unit) selection during setup — Netherlands plus 15 other countries on DPD's shared myDPD backend (Argentina, Belgium, Croatia, Czech Republic, Estonia, France, Hungary, Italy, Latvia, Lithuania, Luxembourg, Portugal, Slovakia, Slovenia, Switzerland), the UK (riding on the same NL backend), and Germany, Poland, Austria and the UK MyDPD app (each its own separate backend), more to come
 - UI translated into the language of every supported country (plus English), including the country dropdown itself
 
 ## Requirements
@@ -184,7 +184,7 @@ actually doing:
 - **After an error** — when one check fails on a DPD server error or a lost
   connection, your parcels stay as they were and DPD is tried again after 5
   minutes, also during quiet hours. Only if that fails too do the sensors
-  become unavailable. **Last update** keeps showing the last check that worked.
+  become unavailable. **Last successful update** keeps showing the last check that worked.
 - A small, fixed per-install offset is added on top, so not every DPD
   installation out there polls at exactly the same second.
 
@@ -219,7 +219,7 @@ Their entity IDs start with `dpd_account`. Entities created before 3.2.3 keep th
 | `DPD account Outgoing parcels` | Number of active outgoing parcels |
 | `DPD account Outgoing delivered parcels` | Recently delivered outgoing parcels (same configurable window) |
 | `DPD account Deliveries` | Read-only calendar of expected deliveries, no extra API calls |
-| `DPD account Last update` | Diagnostic timestamp of the last successful poll — alert on this if the integration goes silently stale |
+| `DPD account Last successful update` | Diagnostic timestamp of the last successful poll — alert on this if the integration goes silently stale |
 
 A **`DPD account Deliveries`** calendar entity is also created, showing
 expected delivery dates for active parcels — read-only, no extra API calls.

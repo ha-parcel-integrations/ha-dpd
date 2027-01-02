@@ -5,7 +5,7 @@
 | Field | Type | In `extra` as | Used by the integration for | Why |
 |---|---|---|---|---|
 | `id` | not confirmed | no | – | An internal id of the account |
-| `parcelno` | string | no | `barcode`, `url` | Already in `barcode` |
+| `parcelno` | string | no | `barcode` | Already in `barcode` |
 | `parcel_name` | not confirmed | no | – | A name you typed yourself |
 | `type` | string: `inc`, `send`, `ret` | no | `status` | Already in `status` |
 | `verified` | boolean | no | – | No known use outside the carrier |
@@ -15,7 +15,7 @@
 | `consignee_addr_street` | not confirmed | no | – | Personal |
 | `consignee_addr_country` | not confirmed | `destination_country` | – | The country the parcel goes to |
 | `consignee_company_name` | not confirmed | no | – | Personal |
-| `sender_name1` | not confirmed | no | `sender` | Personal |
+| `sender_name1` | not confirmed | no | – | Personal |
 | `sender_company_name` | not confirmed | no | – | Personal |
 | `sender_addr_country` | not confirmed | `origin_country` | – | The country the parcel comes from |
 | `sender_addr_postcode` | not confirmed | no | – | Personal |

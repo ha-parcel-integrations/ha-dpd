@@ -8,7 +8,7 @@
 type: conditional
 conditions:
   - condition: numeric_state
-    entity: sensor.dpd_incoming_parcels
+    entity: sensor.dpd_account_incoming_parcels
     above: 0
 card:
   type: markdown
@@ -24,7 +24,7 @@ card:
       'returning': 'returning to sender',
       'unknown': 'status unknown'
     } %}
-    {% for p in state_attr('sensor.dpd_incoming_parcels', 'parcels') or [] -%}
+    {% for p in state_attr('sensor.dpd_account_incoming_parcels', 'parcels') or [] -%}
     {% set sender = p.sender or 'Unknown sender' -%}
     {% set status = labels.get(p.status, p.status) -%}
     {%- if p.url %}

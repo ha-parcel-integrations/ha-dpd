@@ -95,7 +95,7 @@ refused. Confirmed on live DPD-NL and DPD-DE parcels.
 **`contents`** — the carrier fills it nowhere (every normaliser emits `None`); the
 user sets it with `dpd.update_contents` (every account) or the `contents` field of
 `dpd.track_parcel`, and `DpdCoordinator._async_poll` overlays the stored value past
-the transport dispatch. The action goes to every account whose `known_codes` holds
+the transport dispatch; the actions call `async_reapply_contents`, never a poll. The action goes to every account whose `known_codes` holds
 the code, else needs `config_entry_id`. The calendar event title is `contents`,
 else `sender`, else the barcode fallback.
 
@@ -110,8 +110,7 @@ that to one case, DPD's API expects upper — and a new BU needs an entry in
 `selector.bu.options`, not just `en.json`.
 
 **Germany (`countries/de/`)** — the user's own myDPD web account, read from its
-signed-in parcel list. Page ids, the request chain and the status vocabulary
-are in `carrier-research/dpd/`, not here. The tripwires:
+signed-in parcel list. The tripwires:
 
 - **The hop from the portal dashboard to the parcel host is mandatory.** Skipped,
   the list renders an *empty inbox* instead of asking for a login — a silent
@@ -171,9 +170,14 @@ capabilities.
 parcel of our own yet, so log an unknown shape and never assume it is empty.
 
 **Austria (`countries/at/`)** — the Austrian consumer portal, authenticated by
-a bearer token from the user's own email/password login. Mechanics (endpoints,
-request/response shapes, the status vocabulary, the scan-stamp format) are in
-`carrier-research/dpd/`, not here. The tripwires:
+a bearer token from the user's own email/password login. The tripwires:
+
+- **Own cookie jar per entry, and in the config flow.** The portal sets a
+  session cookie, so on the shared HA session two accounts mix.
+- **An inbox with none of the known directions is a failed poll**, never an
+  empty account.
+- **`delivered_at` comes from the scan named delivered**, never the last scan.
+
 
 - **The success flag is not at a fixed depth and the token rotates per
   response.** `_unwrap` owns both. Flattening it makes login work and every
@@ -242,6 +246,10 @@ diagnostics; history's `raw_status` is the event code. The pickup-pass codes
 and the tracking short code never enter `raw`. The barcode is the 14 digits
 before the `*` of `parcelCode`, not the spaced `parcelNumber`, so it matches the
 shared `DPD-UK` route and the aggregator's deduplication.
+
+**Unmapped status** — in every country: the newest history event that maps, then
+`unknown` plus one WARNING. A history entry we cannot map has status `None`, not
+`unknown`.
 
 **Parcel contract: window, pickup, delivered** — `countries/contract.py` holds
 the helpers every normaliser shares (`planned_window`, `planned_for_status`,
@@ -343,4 +351,4 @@ python -m pytest tests/ --cov=custom_components.dpd
 
 Coverage must stay **above 95%** (silver `test-coverage` rule). Run before
 committing. A code change updates the README, `ARCHITECTURE.md` and this file
-in the same commit; API mechanics go to `carrier-research/dpd/`, never here.
+in the same commit.

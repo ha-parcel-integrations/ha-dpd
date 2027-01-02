@@ -11,7 +11,7 @@ mode: single
 triggers:
   - trigger: template
     value_template: >-
-      {% set when = states('sensor.dpd_next_delivery') %}
+      {% set when = states('sensor.dpd_account_next_delivery') %}
       {% if when not in ('unknown', 'unavailable') %}
         {{ (as_datetime(when) - now()).total_seconds() | int == 3600 }}
       {% endif %}
@@ -22,4 +22,4 @@ actions:
       entity_id: media_player.living_room
       message: >-
         DPD parcel on the way, expected around
-        {{ as_datetime(states('sensor.dpd_next_delivery')).strftime('%H:%M') }}.
+        {{ as_datetime(states('sensor.dpd_account_next_delivery')).strftime('%H:%M') }}.

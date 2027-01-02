@@ -76,8 +76,7 @@ fetch path, and adding one does not change the shared code.
 `DPD-LT`, `DPD-LU`, `CHR-PT`, `DPD-SK`, `DPD-SI`) were confirmed (2026-08-13)
 to share NL's account backend and auth by **two independent lines of
 evidence** — the myDPD web preferences dropdown *and* the shared myDPD Android
-app's own embedded BU list (see `dpd.md`, Log 2026-08-11, in the private
-research repo). A non-NL `v7/parcels` list/detail payload shape is still
+app's own embedded BU list. A non-NL `v7/parcels` list/detail payload shape is still
 **unconfirmed by a live capture**; treat any field mismatch as expected until
 one arrives. `KNOWN_DESCRIPTIONS`' one-shot `UNKNOWN` + `WARNING` fallback is
 the safety net for that, not new code to write.
@@ -102,15 +101,13 @@ separate path; it is never added to `BUSINESS_UNITS` or sent to `api.py`.
 ### DPD-UK rides on DPD-NL under the hood
 
 `DPD-UK` is the 17th entry but is **not a real business-unit code**.
-`carrier-research/dpd/dpd-uk.md` static-teardown'd the UK *mobile app* as its
-own Firebase stack, separate from myDPD/Keycloak — that finding still stands.
+The UK *mobile app* is its own Firebase stack, separate from myDPD/Keycloak.
 But [`.github` discussion #14](https://github.com/ha-parcel-integrations/.github/discussions/14)
 (2026-08-16/17) confirmed live that a UK account
 logs in and lists its own parcels through the plain NL *web* myDPD flow (it
 needed a password reset first, the account being SSO-only with no password).
 The UK-GB/DPD-UK business unit itself exists nowhere on the shared backend —
-absent from both the preferences dropdown and the myDPD app's own BU list
-(`dpd-log.md`, 2026-08-11).
+absent from both the preferences dropdown and the myDPD app's own BU list.
 
 So **`BU_API_OVERRIDES` remaps `DPD-UK` → `DPD-NL` for every wire call**
 (Keycloak, consignee-sso, parcels, detail) in `api.py`, via a `self._request_bu`
@@ -174,8 +171,7 @@ anything beyond the supported list.
 
 `countries/de/session.py` owns the session, `countries/de/page.py` reads the
 pages, `countries/de/__init__.py` owns status derivation and
-`normalize_parcel_de`. Request chain, page ids and vocabulary live in
-`carrier-research/dpd/`.
+`normalize_parcel_de`.
 
 The account spans three hosts and lives on cookies, so each entry gets a
 `ClientSession` with its own `CookieJar` (`async_create_clientsession`, closed
@@ -242,12 +238,13 @@ delivery); pickup wording while not delivered; the furthest dated milestone;
 problem wording; an observed-values icon table; the newest mappable history
 entry; `unknown` plus a one-shot WARNING. Milestone days carry no year: they
 are past events, placed in the current Europe/Berlin year or the previous one
-if that would be more than a week ahead, and never earlier than the milestone
-before. There is no time of day on this surface, so the out-for-delivery window
+if that would be more than a week ahead. A day earlier than the milestone before
+moves to the next year only when that is not in the future; otherwise it is a
+milestone DPD dated out of order (a second attempt), and keeps its year. There is no time of day on this surface, so the out-for-delivery window
 is the whole day: the CarLoad milestone's day, or, when that milestone carries
 no day, the day the list sentence names (`In Zustellung - 07.12.2026`).
 
-**History** is the dated milestones, oldest first, gated by the history option;
+**History** is the dated milestones, sorted by date, gated by the history option;
 on a return every entry reads `returning`.
 
 **No BU, no FMP, no UK-style tracking lookup.** `async_get_all_parcels_de` does
@@ -313,8 +310,14 @@ unlike the other transports in several ways:
   the login path. Holding the login token would expire the session. It stays in
   memory; the entry persists credentials.
 
-Exact request and response shapes, the status vocabulary and the scan-stamp
-format live in `carrier-research/dpd/`, never here.
+- **The portal keeps a session cookie too**, so each entry gets its own
+  `CookieJar`: in the shared HA session, two accounts would share one cookie.
+  The config flow validates on a jar of its own for the same reason.
+
+**An inbox DPD did not really send is a failed poll, never an empty account.**
+Only an empty answer counts as empty. An answer with none of the known
+directions, or an error page, raises `DpdApiError`; a single missing direction
+is only logged, once.
 
 **One call fills all four buckets.** The inbox call returns parcels keyed by
 direction, with a lifecycle already embedded per parcel: incoming fills the
@@ -323,9 +326,9 @@ is no empty outgoing list, and no per-parcel enrichment fan-out.
 
 **Status comes from two vocabularies, and the stable one wins.** Each history
 entry carries a language-independent status identifier beside the numeric
-stage, so `map_parcel_status_at` prefers it and history entries carry real
-mapped statuses rather than `unknown`. Where it does not map, the stage
-speaks:
+stage, so `map_parcel_status_at` prefers it. A history entry whose identifier
+does not map has status `None`; for the parcel itself the stage then speaks, and
+only when that is unknown too, the newest entry that does map.
 The stage is monotonic over a small closed range: the portal renders it as a
 five-dot progress bar at `assets/icons/status_<state>.svg`, and that asset
 exists for 0-5 only. A lookup table keyed on six integers would discard the
@@ -338,6 +341,9 @@ waiting at a ParcelShop is `at_pickup_point` whatever its stage reads; and only
 then the stage itself. One stage value has never been seen on a real parcel; it
 falls to `in_transit` and logs once, as does an unmapped status name. That pair
 is what extends the mapping.
+
+**`delivered_at` is the scan that says delivered**, then the carrier's own
+`deliver_date`; never simply the last scan, which can come after the delivery.
 
 The portal's status *text* arrives already translated for the account's
 language. It is `raw_status` only and never a mapping key — the same rule
@@ -357,9 +363,9 @@ a failure, a return).
 option is untouched. The user pastes a sign-in link; its shape picks one of two verify front doors
 (`classify_link`): a website `verificationId` link needs no email and its token
 already carries the consumer claim, the app's `oobCode` link needs the email and
-the claims upgrade. The two use different Firebase keys, and a refresh token only
-works with the key that issued it, so the entry stores which route it came
-through (`uk_link_source`). From `device/login` on the routes are identical. The session
+the claims upgrade. The entry stores which route it came through
+(`uk_link_source`) because only the app route needs that upgrade; the two use
+different Firebase keys, but a refresh token works with either. From `device/login` on the routes are identical. The session
 exchanges it, upgrades the claims, and mints a device session. Only the
 Firebase refresh token and a generated device id are stored; the id token and
 `dpdSession` live in memory. Tripwires:
@@ -423,8 +429,10 @@ functions** — a wrong entry here is a wrong claim on the website.
 
 ### Status and pickup point
 
-The raw description lives on `raw_status`, never `status`; unmapped falls to
-`ParcelStatus.UNKNOWN` plus a one-shot WARNING (`_unknown_descriptions_logged`
+The raw description lives on `raw_status`, never `status`; an unmapped one takes
+the newest event in the detail that does map (read whether or not the history
+option is on), and only then falls to `ParcelStatus.UNKNOWN`. Either way there is
+a one-shot WARNING (`_unknown_descriptions_logged`
 / `_unknown_event_types_logged`). `KNOWN_DESCRIPTIONS` and `_DESCRIPTION_MAP`
 both need updating on a new DPD lifecycle stage.
 
@@ -442,9 +450,6 @@ no separate field carrying the actual recipient in that case. `normalize_parcel`
 in `countries/general/__init__.py` reads that as `pickup_point` when `is_pickup`
 and leaves `receiver` as `None` rather than mislabel a shop name as the
 recipient; for a non-pickup delivery `receiver` is unaffected.
-`normalize_parcel_de` mirrors the same display-name shape via `_address_name()`
-on `DeliveryParcelShop.ParcelShop` — **not yet wire-confirmed on a real PUDO
-delivery**, unlike the general path.
 
 ### Detail cache and FMP (cost control)
 
@@ -489,9 +494,8 @@ too, even one still on its way. And only once that parcel's detail has been
 fetched (active, or delivered within the retention option); both maps live in
 memory, so after a restart a sibling whose listed parcel has already left the
 delivered retention is not found again either. On DPD-UK with the
-"N most recent" retention, the track.dpd.co.uk lookup covers the first N
-delivered parcels in list order, and siblings sit at the end of that list:
-a delivered sibling can be shown without its UK link.
+"N most recent" retention, the track.dpd.co.uk lookup covers the N
+delivered parcels with the newest delivery date, the same ones that are shown.
 
 Outgoing shipments are not expanded: no outgoing multi-parcel shipment has
 been seen. Germany, Poland, Austria and the UK app have their own transports
@@ -561,9 +565,17 @@ successful refresh.
 `CONF_INCLUDE_HISTORY` adds **no new endpoint** — it reuses the detail call.
 With the option on, the cache stores the status and refetches detail when a
 barcode's status moves, so history grows on a status change; with it off the
-cache is never refetched. **Do not collapse this back into "fetch once,
-forever".** History reuses the parcel maps: only the consumer-realistic subset
-of DPD's event codes is mapped (see `carrier-research/dpd/api/parcels.md`).
+cache is refetched only for a status we cannot map (its events then supply one)
+or a ParcelShop reroute. **Do not collapse this back into "fetch once,
+forever".** Only the consumer-realistic subset
+of DPD's event codes is mapped; an entry with any other code has status `None`,
+in every country.
+
+### A changed description needs no poll
+
+`dpd.update_contents`, and `dpd.track_parcel` for a parcel already listed, call
+`async_reapply_contents`: it overlays the stored text on the data already there.
+A poll would cost a request and could fail for something DPD has no part in.
 
 ### Outgoing shipments and events
 
@@ -586,7 +598,7 @@ outgoing `registered` or `delivery_time_changed`. State lives in
 
 `has_entity_name = True` plus `translation_key`, `icons.json`, translated
 units — every summary sensor uses the single `parcels` unit. Device name is
-`"DPD (<email>)"`; `_attr_attribution` is set; `_unrecorded_attributes` keeps
+`DPD account`; `_attr_attribution` is set; `_unrecorded_attributes` keeps
 parcel lists and `history` out of the recorder.
 
 **Per-parcel sensors are removed by the summary sensor** — the old self-remove

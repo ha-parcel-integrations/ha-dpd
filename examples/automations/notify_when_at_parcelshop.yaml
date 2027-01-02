@@ -1,31 +1,22 @@
-# Notify when a DPD parcel destined for a ParcelShop is en route — or
-# arrived. DPD does not yet expose a distinct "arrived at ParcelShop"
-# status, so this triggers on the broader `pickup` bool flipping to
-# true via a status change. Once DPD ships an explicit at-pickup-point
-# status the trigger can switch to:
-#
-#     event_data:
-#       new_status: at_pickup_point
+# Notify when a DPD parcel is ready to collect at a ParcelShop or locker.
 
-alias: "DPD: parcel heading to ParcelShop"
-description: Notify when a DPD parcel is routed to a ParcelShop pickup point.
+alias: "DPD: parcel ready at ParcelShop"
+description: Notify when a DPD parcel can be collected at a ParcelShop.
 mode: queued
 max: 10
 
 triggers:
   - trigger: event
     event_type: dpd_parcel_status_changed
-
-conditions:
-  - condition: template
-    value_template: "{{ trigger.event.data.pickup }}"
+    event_data:
+      new_status: at_pickup_point
 
 actions:
   - action: notify.mobile_app
     data:
-      title: "Parcel heading to ParcelShop"
+      title: "Parcel ready to collect"
       message: >-
-        {{ trigger.event.data.sender or 'Unknown sender' }} is heading to
+        {{ trigger.event.data.sender or 'Unknown sender' }}: ready at
         {{ trigger.event.data.pickup_point or 'a DPD ParcelShop' }}.
       data:
         clickAction: "{{ trigger.event.data.url }}"
