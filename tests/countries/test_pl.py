@@ -132,6 +132,11 @@ def test_timestamp_returns_none_for_missing_or_non_string_values():
     assert _timestamp(12345) is None
 
 
+def test_timestamp_without_offset_is_local_polish_time():
+    assert _timestamp("2026-09-10T10:00:00") == "2026-09-10T10:00:00+02:00"
+    assert _timestamp("2026-09-10T10:00:00Z") == "2026-09-10T10:00:00+00:00"
+
+
 def test_timestamp_logs_once_and_returns_none_for_unparseable_shape(caplog):
     with caplog.at_level("WARNING"):
         assert _timestamp("not-a-timestamp") is None

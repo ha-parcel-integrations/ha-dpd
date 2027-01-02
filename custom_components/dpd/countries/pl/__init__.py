@@ -80,7 +80,7 @@ def _timestamp(value: Any) -> str | None:
     if not isinstance(value, str) or not value:
         return None
     try:
-        return datetime.fromisoformat(value).isoformat()
+        moment = datetime.fromisoformat(value)
     except ValueError:
         shape = f"string length={len(value)} separators={sorted({c for c in value if not c.isalnum()})!r}"
         if shape not in _BAD_TIMESTAMPS:
@@ -92,6 +92,24 @@ def _timestamp(value: Any) -> str | None:
                 shape,
             )
         return None
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=_WARSAW)
+    return moment.isoformat()
+
+
+def _public_raw(parcel: dict[str, Any]) -> dict[str, Any]:
+    """Return the record without the tokens that authorise its actions."""
+    actions = parcel.get("user_actions")
+    if not isinstance(actions, list):
+        return parcel
+    return {
+        **parcel,
+        "user_actions": [
+            {k: v for k, v in action.items() if k != "validation_token"}
+            for action in actions
+            if isinstance(action, dict)
+        ],
+    }
 
 
 def _warn_unexpected_shape(path: str, value: Any) -> None:
