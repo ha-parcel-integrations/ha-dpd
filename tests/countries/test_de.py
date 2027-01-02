@@ -274,6 +274,25 @@ def test_year_monotonic_correction_moves_a_later_slot_forward():
     assert _history_days(slots, TODAY) == ["2025-10-28", "2026-10-01"]
 
 
+def test_year_an_earlier_day_never_moves_into_the_future():
+    """After a failed first attempt the depot step is dated after the delivery."""
+    slots = _slots(
+        (_START, "01.12."), ("-", "02.12."), ("-", "04.12."), ("Zustellung", "03.12.")
+    )
+    today = date(2026, 12, 4)
+    result = normalize_parcel_de(
+        _parcel("U", 4, slots), include_history=True, today=today
+    )
+    assert result["status"] is ParcelStatus.OUT_FOR_DELIVERY
+    assert result["planned_from"] == "2026-12-03T00:00:00+01:00"
+    assert [entry["timestamp"][:10] for entry in result["history"]] == [
+        "2026-12-01",
+        "2026-12-02",
+        "2026-12-03",
+        "2026-12-04",
+    ]
+
+
 def test_year_feb_29_in_a_non_leap_year_is_none_and_skipped():
     slots = _slots((_START, "29.02."), (_ROAD, "01.03."))
     assert _history_days(slots, date(2027, 3, 5)) == ["2027-03-01"]

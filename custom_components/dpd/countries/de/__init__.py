@@ -198,7 +198,8 @@ def map_parcel_status_de(fields: dict[str, Any]) -> ParcelStatus:
     _warn_once(
         ("status", _DAY_MONTH_IN_TEXT.sub("", sentence), icon),
         "DPD Germany parcel could not be classified — help us map it. Open "
-        "an issue and paste this line: %s\n  raw_status=%r icon=%r → reported "
+        "an issue and paste this line, without any name or address in it: "
+        "%s\n  raw_status=%r icon=%r → reported "
         "as 'unknown'",
         _ISSUE_URL,
         fields.get("status_sentence"),
@@ -215,9 +216,11 @@ def map_parcel_status_de(fields: dict[str, Any]) -> ParcelStatus:
 def _infer_dates(slots: list[dict[str, str]], today: date) -> list[date | None]:
     """Give each milestone day its year, in slot order.
 
-    A day more than a week after today belongs to the previous year, and a
-    later milestone never falls before an earlier one.
+    A day more than a week after today belongs to the previous year. A
+    milestone before the one preceding it moves to the next year, unless that
+    is in the future.
     """
+    latest = today + timedelta(days=_FUTURE_TOLERANCE_DAYS)
     inferred: list[date | None] = []
     previous: date | None = None
     for slot in slots:
@@ -240,11 +243,15 @@ def _infer_dates(slots: list[dict[str, str]], today: date) -> list[date | None]:
         year = today.year
         try:
             current = date(year, month, day)
-            if current > today + timedelta(days=_FUTURE_TOLERANCE_DAYS):
+            if current > latest:
                 year -= 1
                 current = date(year, month, day)
             if previous is not None and current < previous:
-                current = date(year + 1, month, day)
+                # Across New Year; otherwise the milestones are just out of
+                # order, as after a failed first delivery attempt.
+                bumped = date(year + 1, month, day)
+                if bumped <= latest:
+                    current = bumped
         except ValueError:
             _LOGGER.debug("DPD Germany milestone day %s does not exist", raw)
             inferred.append(None)
@@ -303,6 +310,7 @@ def _history(
                 "raw_status": slot["text"],
             }
         )
+    entries.sort(key=lambda entry: str(entry["timestamp"])[:10])
     return entries[-HISTORY_MAX_EVENTS:]
 
 
@@ -320,7 +328,8 @@ def _collect(parcel: dict[str, Any], status: ParcelStatus) -> None:
             _warn_once(
                 ("slot", text.casefold()),
                 "DPD Germany milestone text not seen before — help us map "
-                "it. Open an issue and paste this line: %s\n  %s=%r",
+                "it. Open an issue and paste this line, without any name or "
+                "address in it: %s\n  %s=%r",
                 _ISSUE_URL,
                 slot["slot"],
                 text,
@@ -336,7 +345,8 @@ def _collect(parcel: dict[str, Any], status: ParcelStatus) -> None:
     if _TIME_OF_DAY.search(parcel["status_sentence"]):
         _warn_once(
             "time",
-            "DPD Germany shows a time of day in a parcel status — report it at %s (%r)",
+            "DPD Germany shows a time of day in a parcel status — report it, "
+            "without any name or address in it, at %s (%r)",
             _ISSUE_URL,
             parcel["status_sentence"],
         )
