@@ -89,8 +89,11 @@ def detail_sample(
         "shipmentId": numbers[0],
         "status": status,
         "sender": {"name": "Example Shop B.V.", "address": {"city": "Example City"}},
-        "receiver": {"name": "Jane Doe", "address": {"zipCode": "1234AB"}},
-        "geoPosition": {"lat": 52.0, "lon": 4.3},
+        "receiver": {
+            "name": "Jane Doe",
+            "address": {"zipCode": "1234AB"},
+            "geoPosition": {"lat": 52.0, "lon": 4.3},
+        },
         "weight": weight,
         "dimensions": None,
         "parcels": numbers,

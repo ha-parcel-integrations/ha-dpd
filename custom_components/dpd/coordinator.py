@@ -36,12 +36,16 @@ from .const import (
 )
 from .contents import ContentsStore, normalize_code
 from .countries.at import normalize_parcel_at
+from .countries.at.extra_fields import FIELDS as AT_FIELDS
 from .countries.at.session import DpdAtSession
 from .countries.de import async_get_all_parcels_de
 from .countries.de.session import DpdDeSession
+from .countries.general.extra_fields import FIELDS as GENERAL_FIELDS
 from .countries.pl import TERMINAL_STATUSES, normalize_parcel_pl
+from .countries.pl.extra_fields import FIELDS as PL_FIELDS
 from .countries.pl.session import DpdPlSession
 from .countries.uk import build_history_uk, normalize_parcel_uk
+from .countries.uk.extra_fields import FIELDS as UK_FIELDS
 from .countries.uk.session import DpdUkSession
 from .parcels import (
     _apply_delivered_filter,
@@ -65,6 +69,19 @@ _LOGGER = logging.getLogger(__name__)
 # only place the other parcels of its shipment are named.
 _DETAIL_RETRY = timedelta(hours=1)
 _LONG_AGO = datetime.min.replace(tzinfo=UTC)
+
+# Detail-only ``extra`` fields that stay true after the status moves. The detail
+# is not read again then, so the other ones would go stale.
+_LASTING_DETAIL_EXTRA = frozenset(
+    {
+        "customer_reference",
+        "destination_country",
+        "direction",
+        "id_check_required",
+        "origin_country",
+        "shipment_type",
+    }
+)
 
 
 def _stagger_minutes(entry_id: str) -> int:
@@ -425,6 +442,9 @@ class DpdCoordinator(DataUpdateCoordinator[dict[str, list[dict]]]):
         outgoing = payload.get("sendingShipments") or []
 
         log_unknown_descriptions(incoming + outgoing)
+        # Before anything is added to the entries below.
+        for shipment in incoming + outgoing:
+            GENERAL_FIELDS.warn_unknown_fields(shipment)
 
         # Load each event zone off the event loop; the parsers then find it
         # already cached.
@@ -488,6 +508,13 @@ class DpdCoordinator(DataUpdateCoordinator[dict[str, list[dict]]]):
             weight = cached.get("weight")
             dimensions = cached.get("dimensions")
             history = cached.get("history")
+            detail_extra = cached.get("extra") or {}
+            if cached.get("_status_description") != _description(parcel):
+                detail_extra = {
+                    name: value
+                    for name, value in detail_extra.items()
+                    if name in _LASTING_DETAIL_EXTRA
+                }
             # Mirror weight + dimensions back onto the raw payload too so
             # ``state_attr(..., 'raw').weight`` / ``.dimensions`` works for
             # users who want the native shape under raw rather than the
@@ -503,6 +530,7 @@ class DpdCoordinator(DataUpdateCoordinator[dict[str, list[dict]]]):
                 weight=weight,
                 dimensions=dimensions,
                 history=history,
+                detail_extra=detail_extra,
                 bu=bu,
                 uk_tracking_code=self._uk_tracking_cache.get(
                     parcel.get("parcelNumber") or ""
@@ -597,6 +625,8 @@ class DpdCoordinator(DataUpdateCoordinator[dict[str, list[dict]]]):
         pl_session = self._pl_session
         try:
             parcels = await pl_session.async_get_parcels()
+            for parcel in parcels:
+                PL_FIELDS.warn_unknown_fields(parcel)
             active = [
                 p
                 for p in parcels
@@ -613,6 +643,7 @@ class DpdCoordinator(DataUpdateCoordinator[dict[str, list[dict]]]):
                         detail_payload = await pl_session.async_get_parcel_detail(
                             str(waybill)
                         )
+                        PL_FIELDS.warn_unknown_fields(detail_payload)
                         return {**parcel, **detail_payload}
                 except (DpdApiError, aiohttp.ClientError):
                     return parcel
@@ -689,6 +720,8 @@ class DpdCoordinator(DataUpdateCoordinator[dict[str, list[dict]]]):
         if cached is not None and cached[0] == moved:
             return cached[1]
         events = await self._uk_session.async_get_parcel_events(code)
+        # The record itself is checked by the UK normaliser.
+        UK_FIELDS.warn_unknown_fields({"events": events or []})
         history = build_history_uk(events or [])
         self._uk_history_cache[code] = (moved, history)
         return history
@@ -711,6 +744,10 @@ class DpdCoordinator(DataUpdateCoordinator[dict[str, list[dict]]]):
         except DpdApiError as err:
             _LOGGER.warning("DPD Austria endpoint unreachable: %s", err)
             raise UpdateFailed(f"DPD Austria error: {err}") from err
+
+        for parcels in inbox.values():
+            for parcel in parcels:
+                AT_FIELDS.warn_unknown_fields(parcel)
 
         include_history = self._include_history
         incoming = [
@@ -958,10 +995,12 @@ class DpdCoordinator(DataUpdateCoordinator[dict[str, list[dict]]]):
 
     def _remember_detail(self, barcode: str, shipment: dict, detail: dict) -> None:
         """Store a successful detail answer and the other parcels it names."""
+        GENERAL_FIELDS.warn_unknown_fields(detail)
         self._detail_cache[barcode] = {
             "receiver_name": ((detail.get("receiver") or {}).get("name")),
             "weight": detail.get("weight"),
             "dimensions": _augment_dimensions(detail.get("dimensions")),
+            "extra": GENERAL_FIELDS.build_extra(detail),
             "history": (
                 build_history(detail.get("parcelEvents"))
                 if self._include_history

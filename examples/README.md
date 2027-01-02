@@ -17,7 +17,7 @@ From 2.0.0 onwards the DPD coordinator fires:
 
 | Event | When | Payload |
 |---|---|---|
-| `dpd_parcel_registered` | A new barcode appears in the active list | The full normalised parcel dict (`carrier`, `barcode`, `sender`, `status`, `raw_status`, `delivered`, `delivered_at`, `planned_from`, `planned_to`, `pickup`, `pickup_point`, `url`, `raw`) |
+| `dpd_parcel_registered` | A new barcode appears in the active list | The full normalised parcel dict (`carrier`, `barcode`, `sender`, `status`, `raw_status`, `delivered`, `delivered_at`, `planned_from`, `planned_to`, `pickup`, `pickup_point`, `url`, `raw`, `extra`) |
 | `dpd_parcel_status_changed` | A known barcode's normalised `status` transitions (e.g. `in_transit` → `out_for_delivery`) | Same as above plus `old_status` and `new_status` (both `ParcelStatus` enum values) |
 
 The integration suppresses events on the very first refresh after

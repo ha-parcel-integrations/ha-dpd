@@ -18,6 +18,7 @@ from zoneinfo import ZoneInfo
 
 from ...const import DPD_AT_DIR_INCOMING, HISTORY_MAX_EVENTS, ParcelStatus
 from ..contract import is_pickup, planned_for_status, planned_window
+from .extra_fields import FIELDS
 
 _LOGGER = logging.getLogger(__name__)
 _ISSUE_URL = "https://github.com/ha-parcel-integrations/ha-dpd/issues/new?template=unrecognised_status.yml"
@@ -475,6 +476,7 @@ def normalize_parcel_at(
         "dimensions": None,
         "history": build_history_at(entries) if include_history else None,
         "raw": parcel,
+        "extra": FIELDS.build_extra(parcel),
     }
 
 

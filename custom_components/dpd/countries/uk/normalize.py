@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo
 
 from ...const import DPD_UK_TRACKING_URL, HISTORY_MAX_EVENTS, ParcelStatus
 from ..contract import is_pickup, planned_for_status, planned_window
+from .extra_fields import FIELDS
 from .fields import KNOWN_FIELDS
 
 _LOGGER = logging.getLogger(__name__)
@@ -347,4 +348,5 @@ def normalize_parcel_uk(
         "dimensions": None,
         "history": history,
         "raw": {key: value for key, value in parcel.items() if key not in _PASS_FIELDS},
+        "extra": FIELDS.build_extra(parcel),
     }

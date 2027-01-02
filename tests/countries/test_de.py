@@ -481,6 +481,7 @@ def test_the_contract_fields():
         "dimensions",
         "history",
         "raw",
+        "extra",
     }
 
 

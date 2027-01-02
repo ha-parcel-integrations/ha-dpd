@@ -286,6 +286,32 @@ miss events, retention and the delivered list; and a sibling's record is built
 from the list's own keys only (`shipment_from_detail`), never the whole detail
 answer, which carries both parties' addresses and phone numbers.
 
+**`extra` is an allowlist** next to `raw`, which stays unchanged until a later
+major version removes it. Each `countries/<x>/extra_fields.py` (`general`, `de`,
+`at`, `pl`, `uk`) places every known field in `EXTRA_FIELDS` or
+`WITHHELD_FIELDS`; `countries/extra_common.py` does the work and the
+conversions. A field about the parcel or its delivery is published, unless it is
+personal, a secret, only of use to the carrier, or already in a contract field.
+Codes that open or sign in to something and live coordinates never are. A field
+other carriers have too gets the shared name; one only this carrier has keeps
+its own in snake_case. Empty fields are left out; one in neither set is logged
+once, by name only. Germany has no such warning: we build that record from a
+page, and a test checks every key has a place. The UK record is checked against
+`countries/uk/fields.py` instead, which a test keeps in step; only its events
+go through the field list. Build `extra` from the carrier's replies, never from
+what the integration added to `raw`. Detail-only general fields come from the
+cached detail answer; once the status has moved only the lasting ones
+(`_LASTING_DETAIL_EXTRA`) are kept. Don't add a request for `extra`. The rules
+and the shared names are in
+[`EXTRA_FIELDS.md`](https://github.com/ha-parcel-integrations/.github/blob/main/EXTRA_FIELDS.md).
+
+**Keep `docs/api-fields.md` and `docs/api-fields/` current, in the same
+commit**, when the carrier sends a field or value we did not know, a field moves
+between the two sets or gets another name, the integration starts or stops using
+a field, or a real response confirms a type. A test compares the field names,
+the `extra` names and the headings. It does not notice a stale *Type*, *Used by*
+or *Why*, so check those yourself.
+
 ## Planned / skipped
 
 - **Planned (next major)**: exception translations (`UpdateFailed` f-strings →

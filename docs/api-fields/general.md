@@ -1,8 +1,5 @@
 # API fields: Netherlands and other countries
 
-> The `extra` attribute is not in the integration yet. This list shows what it
-> will hold.
-
 ## Top level
 
 | Field | Type | In `extra` as | Used by the integration for | Why |
@@ -27,10 +24,10 @@
 | `type` | string | no | – | No known use outside the carrier |
 | `ratingModifiable` | boolean | no | – | No known use outside the carrier |
 | `actionBoxStatus` | string | no | – | No known use outside the carrier |
-| `customerReference1` | string | `order_reference` | – | The sender's order reference |
+| `customerReference1` | string | `customer_reference` | – | The sender's order reference |
 | `gttsZipCode` | string | no | – | Personal |
 | `confirmation` | string | no | – | No known use outside the carrier |
-| `digitalLabelAvailable` | boolean | no | – | No known use outside the carrier |
+| `digitalLabelAvailable` | boolean | `digital_label_available` | – | Whether there is a digital label for the parcel |
 | `isPredictiveDate` | boolean | `is_predictive_date` | – | Whether the delivery date is a prediction |
 | `parcelHistory` | not confirmed | no | – | A second event list that is not read; no filled value recorded |
 | `parcelCode` | string | no | `url` | UK business unit only, from a second lookup for the tracking link |

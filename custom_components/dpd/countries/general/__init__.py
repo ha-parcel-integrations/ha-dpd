@@ -60,6 +60,7 @@ from ...const import (
     ParcelStatus,
 )
 from ..contract import is_pickup, planned_for_status, planned_window
+from .extra_fields import FIELDS
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -733,6 +734,7 @@ def normalize_parcel(
     history: list[dict] | None = None,
     bu: str = DEFAULT_BU,
     uk_tracking_code: str | None = None,
+    detail_extra: dict | None = None,
 ) -> dict:
     """Return a carrier-agnostic parcel dict with the DPD payload under ``raw``.
 
@@ -771,6 +773,9 @@ def normalize_parcel(
     (:meth:`GeneralApiClient.async_get_uk_tracking_code`) — when present it
     wins over :func:`_tracking_url`'s NL-page fallback. ``None`` for every
     other BU, and for a UK parcel the lookup hasn't resolved (yet, or ever).
+
+    ``detail_extra`` holds the ``extra`` fields of the detail answer; the list
+    entry wins where both have one.
     """
     description = _description(parcel)
     status = map_parcel_status(parcel)
@@ -811,6 +816,7 @@ def normalize_parcel(
         "dimensions": dimensions,
         "history": history,
         "raw": parcel,
+        "extra": {**(detail_extra or {}), **FIELDS.build_extra(parcel)},
     }
 
 

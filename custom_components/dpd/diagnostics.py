@@ -19,6 +19,7 @@ from .const import (
     CONF_SMS_CODE,
     COUNTRY_UK,
 )
+from .countries.uk.extra_fields import FIELDS as UK_FIELDS
 
 TO_REDACT = {
     CONF_EMAIL,
@@ -123,6 +124,20 @@ TO_REDACT = {
 }
 
 
+# Only inside ``extra``: identifiers under names ``raw`` does not use.
+TO_REDACT_EXTRA = {
+    "customer_reference",
+    "consignment_number",
+    "shipping_ref_1",
+    "shipping_ref_2",
+    "shipping_ref_3",
+    "reconsigned_consignment_code",
+    "reconsigned_parcel_code",
+    "relabelled_as_parcel_code",
+    "relabelled_from_parcel_code",
+}
+
+
 # The fields of a UK record that say how DPD reports a parcel and nothing about
 # who it is for. An allowlist, because a field that has only ever been null
 # cannot be judged by its name, and the record carries the recipient.
@@ -175,6 +190,19 @@ _UK_RAW_ALLOWED = (
 )
 
 
+# The same judgement for ``extra``: the names of the allowlisted fields.
+_UK_EXTRA_ALLOWED = frozenset(
+    name for path, name in UK_FIELDS.extra.items() if path in _UK_RAW_ALLOWED
+)
+
+
+def _redact_parcels(parcels: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return [
+        {**p, "extra": async_redact_data(p.get("extra", {}), TO_REDACT_EXTRA)}
+        for p in async_redact_data(parcels, TO_REDACT)
+    ]
+
+
 def _uk_safe_raw(raw: Any) -> dict[str, Any]:
     """Copy only the allowlisted fields of a UK record."""
     safe: dict[str, Any] = {}
@@ -204,6 +232,11 @@ def _uk_parcel(parcel: dict[str, Any]) -> dict[str, Any]:
         "url": REDACTED,
         "raw_status": REDACTED,
         "raw": _uk_safe_raw(parcel.get("raw")),
+        "extra": {
+            name: value
+            for name, value in parcel.get("extra", {}).items()
+            if name in _UK_EXTRA_ALLOWED
+        },
     }
 
 
@@ -238,16 +271,8 @@ async def async_get_config_entry_diagnostics(
             ),
             "consecutive_failures": coordinator.consecutive_failures,
         },
-        "incoming_active": async_redact_data(
-            data.get("incoming_active", []), TO_REDACT
-        ),
-        "incoming_delivered": async_redact_data(
-            data.get("incoming_delivered", []), TO_REDACT
-        ),
-        "outgoing_active": async_redact_data(
-            data.get("outgoing_active", []), TO_REDACT
-        ),
-        "outgoing_delivered": async_redact_data(
-            data.get("outgoing_delivered", []), TO_REDACT
-        ),
+        "incoming_active": _redact_parcels(data.get("incoming_active", [])),
+        "incoming_delivered": _redact_parcels(data.get("incoming_delivered", [])),
+        "outgoing_active": _redact_parcels(data.get("outgoing_active", [])),
+        "outgoing_delivered": _redact_parcels(data.get("outgoing_delivered", [])),
     }

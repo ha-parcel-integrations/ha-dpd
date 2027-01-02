@@ -1,0 +1,156 @@
+"""Which DPD response fields are published under ``extra``, and which are not.
+
+``extra`` holds what the parcel contract has no field for. It ends up in sensor
+attributes and in events, which Home Assistant stores, so a field only reaches
+it from ``EXTRA_FIELDS``. Every other known field is in ``WITHHELD_FIELDS``; one
+in neither is left out and logged once, so it gets a deliberate place.
+``docs/api-fields/general.md`` explains the choice per field and a test keeps it in
+step with this module.
+
+A path is dotted and looks through lists: ``availableActions.FOLLOW_MY_PARCEL[].hashcode``
+is ``hashcode`` on every entry. Listing an object itself covers everything in it.
+"""
+
+from __future__ import annotations
+
+from ..extra_common import FieldList, country_code
+
+# Response path -> name in ``extra``. A field other carriers have too gets the
+# name they share; one only this carrier has keeps its own, in snake_case.
+EXTRA_FIELDS = {
+    "status.countryCode": "status_country",
+    "status.homeDelivery": "home_delivery",
+    "fmpRedirectionPossibility": "fmp_redirection_possibility",
+    "refused": "refused",
+    "returning": "returning",
+    "shipmentType": "shipment_type",
+    "sender.address.country": "origin_country",
+    "receiver.address.country": "destination_country",
+    "parcelType": "direction",
+    "customerReference1": "customer_reference",
+    "pickupPass.available": "pickup_pass_available",
+    "pickupPass.idCheck": "id_check_required",
+    "digitalLabelAvailable": "digital_label_available",
+    "isPredictiveDate": "is_predictive_date",
+}
+
+WITHHELD_FIELDS = frozenset(
+    {
+        "actionBoxStatus",
+        "confirmation",
+        "deliveryDate",
+        "deliveryTimeFrom",
+        "deliveryTimeTo",
+        "gttsZipCode",
+        "parcelCode",
+        "parcelHistory",
+        "parcelNumber",
+        "parcelSearchType",
+        "parcels",
+        "plannedDeliveryFrom",
+        "plannedDeliveryTo",
+        "product",
+        "ratingModifiable",
+        "senderName",
+        "shipmentBUCode",
+        "shipmentId",
+        "shipmentOriginalCode",
+        "type",
+        "weight",
+        "availableActions.FOLLOW_MY_PARCEL[].actionType",
+        "availableActions.FOLLOW_MY_PARCEL[].authorized",
+        "availableActions.FOLLOW_MY_PARCEL[].hashcode",
+        "availableActions.FOLLOW_MY_PARCEL[].isGreen",
+        "availableActions.FOLLOW_MY_PARCEL[].portal",
+        "availableActions.FOLLOW_MY_PARCEL[].state",
+        "availableActions.FOLLOW_MY_PARCEL[].url",
+        "currentPosition.lat",
+        "currentPosition.lon",
+        "dimensions.height",
+        "dimensions.length",
+        "dimensions.width",
+        "fmpDeliveryDateAndTime.deliveryDate",
+        "fmpDeliveryDateAndTime.timeRange.from",
+        "fmpDeliveryDateAndTime.timeRange.to",
+        "parcelEvents[].buShortName",
+        "parcelEvents[].city",
+        "parcelEvents[].country",
+        "parcelEvents[].date",
+        "parcelEvents[].depotCountry",
+        "parcelEvents[].eventType",
+        "parcelEvents[].eventTypeText",
+        "parcelEvents[].podUrl",
+        "parcelEvents[].pudoId",
+        "parcelEvents[].pudoType",
+        "parcelEvents[].time",
+        "parcelEvents[].translation",
+        "pickupPass.qrCode",
+        "pickupPassLocker.datamatrix.datamatrixAvailable",
+        "pickupPassLocker.datamatrix.datamatrixValue",
+        "pickupPassLocker.datamatrix.pinCodeValue",
+        "pickupPassLocker.pinCode",
+        "pickupPassParcelShop.idCheck",
+        "pickupPassParcelShop.pinCode",
+        "pickupPassParcelShop.securedPickupPass",
+        "pickupPassParcelShop.standardPickupPass.qrCode",
+        "pickupPassParcelShop.standardPickupPass.qrCodeAvailable",
+        "receiver.address.additionalAddress",
+        "receiver.address.additionalInformation",
+        "receiver.address.building",
+        "receiver.address.city",
+        "receiver.address.door",
+        "receiver.address.doorCode",
+        "receiver.address.doorCode2",
+        "receiver.address.floor",
+        "receiver.address.houseNumber",
+        "receiver.address.interPhone",
+        "receiver.address.stairs",
+        "receiver.address.streetName",
+        "receiver.address.typeOfRoad",
+        "receiver.address.zipCode",
+        "receiver.companyName",
+        "receiver.emailAddress",
+        "receiver.geoPosition.lat",
+        "receiver.geoPosition.lon",
+        "receiver.name",
+        "receiver.phoneNumber",
+        "sender.address.additionalAddress",
+        "sender.address.additionalInformation",
+        "sender.address.building",
+        "sender.address.city",
+        "sender.address.door",
+        "sender.address.doorCode",
+        "sender.address.doorCode2",
+        "sender.address.floor",
+        "sender.address.houseNumber",
+        "sender.address.interPhone",
+        "sender.address.stairs",
+        "sender.address.streetName",
+        "sender.address.typeOfRoad",
+        "sender.address.zipCode",
+        "sender.companyName",
+        "sender.emailAddress",
+        "sender.name",
+        "sender.phoneNumber",
+        "sender.senderId",
+        "sender.senderLogo",
+        "shipperVoucherLogo.shipperLogo",
+        "status.city",
+        "status.deliveryType",
+        "status.description",
+        "status.eventDateAndTime",
+        "status.eventDateAndTimeZoneId",
+        "status.status",
+    }
+)
+
+FIELDS = FieldList(
+    "Netherlands and other countries",
+    EXTRA_FIELDS,
+    WITHHELD_FIELDS,
+    {
+        "origin_country": country_code,
+        "destination_country": country_code,
+        "direction": {"INCOMING": "incoming", "OUTGOING": "outgoing"}.get,
+    },
+)

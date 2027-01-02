@@ -248,7 +248,11 @@ Every parcel exposed on a sensor attribute uses a carrier-agnostic shape:
 | `weight` | float \| null | Parcel weight in kilograms |
 | `dimensions` | dict \| null | Parcel dimensions in centimeters: `{length, width, height, text}` where `text` is a pre-formatted `"L x W x H cm"` string |
 | `history` | list \| null | Ordered status timeline (oldest → newest), each entry `{timestamp, status, raw_status}`, capped to the most recent 20. `null` unless the **Parcel history** option is enabled — see [Options](#options). |
-| `raw` | dict | The original DPD API payload (for the other boxes of a multi-box shipment: the parcel-list fields, taken from their own detail) |
+| `raw` | dict | The original DPD API payload (for the other boxes of a multi-box shipment: the parcel-list fields, taken from their own detail). Will be removed in a later major version |
+| `extra` | dict | Other useful fields from DPD, such as the country the parcel was sent from or the number of parcels in the shipment; which ones depends on your country. `{}` when there are none. [API fields](docs/api-fields.md) lists every field and what we do with it. Kept out of the recorder database |
+
+`raw` will be removed in a later major version, so move your dashboards and
+automations to `extra` ([announcement](https://github.com/orgs/ha-parcel-integrations/discussions/83)).
 
 ### Next expected update
 

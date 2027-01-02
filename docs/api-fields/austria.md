@@ -1,8 +1,5 @@
 # API fields: Austria
 
-> The `extra` attribute is not in the integration yet. This list shows what it
-> will hold.
-
 ## Top level
 
 | Field | Type | In `extra` as | Used by the integration for | Why |

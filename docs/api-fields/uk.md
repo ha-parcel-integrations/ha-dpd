@@ -1,8 +1,5 @@
 # API fields: United Kingdom (app)
 
-> The `extra` attribute is not in the integration yet. This list shows what it
-> will hold.
-
 ## Top level
 
 | Field | In `raw` as | Type | In `extra` as | Used by the integration for | Why |
@@ -42,8 +39,8 @@
 | `eventLatestPosition` | `eventLatestPosition` | string | no | – | No known use outside the carrier |
 | `goodsDescription` | `goodsDescription` | not confirmed | no | – | Personal |
 | `goodsValue` | `goodsValue` | string | `goods_value` | – | Declared value of the goods |
-| `hubGirth` | `hubGirth` | string | no | – | No known use outside the carrier |
-| `hubLength` | `hubLength` | string | no | – | No known use outside the carrier |
+| `hubGirth` | `hubGirth` | string | `hub_girth` | – | Girth as measured at the hub; the unit is not known |
+| `hubLength` | `hubLength` | string | `hub_length` | – | Length as measured at the hub; the unit is not known |
 | `idOnDeliveryRequiredName` | `idOnDeliveryRequiredName` | not confirmed | no | – | No known use outside the carrier |
 | `investigationNotes` | `investigationNotes` | not confirmed | no | – | Personal |
 | `invoiceDate` | `invoiceDate` | string | no | – | No known use outside the carrier |
@@ -81,7 +78,7 @@
 | `relabelledAsDisplayParcelCode` | `relabelledAsDisplayParcelCode` | not confirmed | no | – | No known use outside the carrier |
 | `relabelledAsParcelCode` | `relabelledAsParcelCode` | not confirmed | `relabelled_as_parcel_code` | – | New parcel number after relabelling |
 | `relabelledFromDisplayParcelCode` | `relabelledFromDisplayParcelCode` | not confirmed | no | – | No known use outside the carrier |
-| `relabelledFromParcelCode` | `relabelledFromParcelCode` | not confirmed | no | – | No known use outside the carrier |
+| `relabelledFromParcelCode` | `relabelledFromParcelCode` | not confirmed | `relabelled_from_parcel_code` | – | Old parcel number before relabelling |
 | `relatedParcels` | `relatedParcels` | not confirmed | no | – | No known use outside the carrier |
 | `serialNumber` | `serialNumber` | not confirmed | no | – | Personal |
 | `serviceEndTime` | `serviceEndTime` | string | `service_end_time` | – | Latest delivery time of the service |
@@ -263,7 +260,7 @@ An object.
 | `rfiReason.rfiCarrierEmail` | `rfiCarrierEmail` | not confirmed | no | – | No known use outside the carrier |
 | `rfiReason.rfiGroupCode` | `rfiGroupCode` | not confirmed | no | – | No known use outside the carrier |
 | `rfiReason.rfiReasonDescription` | `rfiReasonDescription` | not confirmed | `information_request_reason` | – | Why more information is asked |
-| `rfiReason.rfiReasonExplanation` | `rfiReasonExplanation` | not confirmed | no | – | No known use outside the carrier |
+| `rfiReason.rfiReasonExplanation` | `rfiReasonExplanation` | not confirmed | `information_request_explanation` | – | Explanation of why more information is asked |
 | `rfiReason.rfiWithCustomer` | `rfiWithCustomer` | boolean | `information_request_with_customer` | – | Whether the customer must answer a question |
 
 ## `service`

@@ -27,6 +27,7 @@ custom_components/dpd/
 ├── device_trigger.py    device automation triggers
 ├── diagnostics.py       redacted diagnostics incl. the "polling" block
 └── countries/
+    ├── extra_common.py  the shared half of the extra field lists (each package has its extra_fields.py)
     ├── general/         status map + normalize_parcel for the myDPD path
     ├── de/              Germany: web-account session + page reader + status derivation + normalize
     ├── pl/              Poland: OAuth session + status derivation + normalize

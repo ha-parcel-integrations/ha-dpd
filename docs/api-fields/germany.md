@@ -1,7 +1,8 @@
 # API fields: Germany
 
-> The `extra` attribute is not in the integration yet. This list shows what it
-> will hold.
+The carrier sends a web page here, not a data record. The integration reads the
+page and builds this record itself, so no field arrives unasked and nothing is
+logged about unknown fields.
 
 ## Top level
 
@@ -12,7 +13,7 @@
 | `status_sentence` | string (German sentence) | no | `status`, `raw_status`, `delivered` | Already in `status` |
 | `status_icon` | number | no | `status` | Already in `status` |
 | `detail_icon` | not confirmed | no | `status` | Already in `status` |
-| `tab` | string: `incoming`, `sending`, `returning` | no | `status` | Already in `status` |
+| `tab` | string: `incoming`, `sending`, `returning` | `direction` | `status` | Whether you receive or send the parcel |
 | `weight_text` | string | no | `weight` | Already in `weight` |
 | `flow_type` | string | no | – | The carrier's own code; its values are not known well enough to tell the direction |
 | `ucid` | string | no | – | An internal parcel id of the account |

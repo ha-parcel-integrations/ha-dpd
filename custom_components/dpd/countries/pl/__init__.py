@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 
 from ...const import ParcelStatus
 from ..contract import is_pickup, planned_for_status, planned_window
+from .extra_fields import FIELDS
 
 _LOGGER = logging.getLogger(__name__)
 _WARSAW = ZoneInfo("Europe/Warsaw")
@@ -194,4 +195,5 @@ def normalize_parcel_pl(
         "dimensions": None,
         "history": history,
         "raw": parcel,
+        "extra": FIELDS.build_extra(parcel),
     }

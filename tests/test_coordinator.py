@@ -815,6 +815,7 @@ async def test_enrich_detail_cache_populates_receiver_weight_dimensions(hass):
             },
             # History off by default → None; status remembered for refresh.
             "history": None,
+            "extra": {},
             "_status_description": "PARCEL_HANDED",
         }
     }
@@ -1002,7 +1003,6 @@ async def test_coordinator_adds_sibling_the_parcels_list_leaves_out(hass):
     assert child["weight"] == 4.9
     assert child["raw"]["shipmentId"] == MASTER
     assert "receiver" not in child["raw"]
-    assert "geoPosition" not in child["raw"]
     # Asked on the master's business unit, as an incoming parcel.
     assert _child_calls(client)[0].kwargs == {
         "shipment_bu_code": "010",

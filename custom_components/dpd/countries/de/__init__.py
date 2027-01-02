@@ -20,6 +20,7 @@ from zoneinfo import ZoneInfo
 
 from ...const import DPD_DE_TRACKING_URL, HISTORY_MAX_EVENTS, ParcelStatus
 from ..contract import is_pickup
+from .extra_fields import FIELDS
 from .page import SLOTS
 from .session import DpdDeSession
 
@@ -415,6 +416,18 @@ def normalize_parcel_de(
         delivery_day = _sentence_day(parcel["status_sentence"], today)
     barcode = parcel["barcode"]
     weight_text = detail["weight_text"] if detail else ""
+    record = {
+        "barcode": barcode,
+        "label": parcel["label"],
+        "status_sentence": parcel["status_sentence"],
+        "status_icon": parcel["status_icon"],
+        "detail_icon": detail["status_icon"] if detail else None,
+        "tab": parcel["tab"],
+        "slots": slots,
+        "weight_text": weight_text,
+        "flow_type": detail["flow_type"] if detail else "",
+        "ucid": detail["ucid"] if detail else "",
+    }
 
     return {
         "carrier": "DPD",
@@ -438,18 +451,8 @@ def normalize_parcel_de(
         "weight": _weight(weight_text),
         "dimensions": None,
         "history": history if include_history else None,
-        "raw": {
-            "barcode": barcode,
-            "label": parcel["label"],
-            "status_sentence": parcel["status_sentence"],
-            "status_icon": parcel["status_icon"],
-            "detail_icon": detail["status_icon"] if detail else None,
-            "tab": parcel["tab"],
-            "slots": slots,
-            "weight_text": weight_text,
-            "flow_type": detail["flow_type"] if detail else "",
-            "ucid": detail["ucid"] if detail else "",
-        },
+        "raw": record,
+        "extra": FIELDS.build_extra(record),
     }
 
 
